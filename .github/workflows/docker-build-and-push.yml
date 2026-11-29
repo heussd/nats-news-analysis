@@ -8,6 +8,7 @@ on:
             - '**.md'
             - 'architecture.drawio'
             - 'architecture.drawio.svg'
+            - 'compose.yml'
             - '**.png'
             - '**/*.http'
 jobs:

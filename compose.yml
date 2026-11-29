@@ -49,7 +49,7 @@ services:
         depends_on:
             - nats-server
         deploy:
-            replicas: 6
+            replicas: 4
         environment:
             - NATS_URL=nats-server:4222
             - KEYWORDS_FILE_URL=${KEYWORDS_FILE_URL}
@@ -114,7 +114,6 @@ services:
             - 'AI_SEARCH_ENDPOINT=${AI_SEARCH_ENDPOINT}'
             - 'AI_SEARCH_API_KEY=${AI_SEARCH_API_KEY}'
             - 'AI_SEARCH_API_VERSION=${AI_SEARCH_API_VERSION}'
-            - 'RAINDROP_RSS_FEED=${RAINDROP_RSS_FEED}'
     search-rest-server:
         image: ghcr.io/heussd/nats-news-analysis/search-rest-server:latest
         deploy:
