@@ -1,0 +1,22 @@
+services:
+    search-mcp-server:
+        image: ghcr.io/heussd/nats-news-analysis/search-mcp-server:latest
+        deploy:
+            replicas: 0
+        ports:
+            - '8000:8000'
+        environment:
+            - 'AI_SEARCH_ENDPOINT=${AI_SEARCH_ENDPOINT}'
+            - 'AI_SEARCH_API_KEY=${AI_SEARCH_API_KEY}'
+            - 'AI_SEARCH_API_VERSION=${AI_SEARCH_API_VERSION}'
+            - 'RAINDROP_RSS_FEED=${RAINDROP_RSS_FEED}'
+    search-rest-server:
+        image: ghcr.io/heussd/nats-news-analysis/search-rest-server:latest
+        deploy:
+            replicas: 1
+        ports:
+            - "8001:8000"
+        environment:
+            - 'AI_SEARCH_ENDPOINT=${AI_SEARCH_ENDPOINT}'
+            - 'AI_SEARCH_API_KEY=${AI_SEARCH_API_KEY}'
+            - 'AI_SEARCH_API_VERSION=${AI_SEARCH_API_VERSION}'
