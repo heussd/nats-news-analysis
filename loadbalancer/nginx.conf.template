@@ -1,0 +1,18 @@
+events { worker_connections 1024; }
+
+http {
+ # Re-resolve container IPs so restarted/updated defuddle containers are picked up.
+ # NGINX_LOCAL_RESOLVERS is taken from /etc/resolv.conf (Docker: 127.0.0.11, Podman: network gateway).
+ resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+
+ upstream defuddle {
+   zone defuddle 64k;
+   server defuddle:3000 resolve;
+ }
+ server {
+    listen 80;
+    location / {
+       proxy_pass http://defuddle;
+    }
+  }
+}

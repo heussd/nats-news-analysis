@@ -129,7 +129,10 @@ services:
         image: docker.io/nginx
         restart: always
         volumes:
-            - "./loadbalancer/nginx.conf:/etc/nginx/nginx.conf"
+            - "./loadbalancer/nginx.conf.template:/etc/nginx/templates/nginx.conf.template:ro"
+        environment:
+            - NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
+            - NGINX_ENVSUBST_OUTPUT_DIR=/etc/nginx
         depends_on:
             - defuddle
         ports:
