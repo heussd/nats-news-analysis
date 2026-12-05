@@ -34,7 +34,6 @@ func (m Match) GetUrl() string {
 }
 
 type Keyword struct {
-	Regexp regexp2.Regexp `json:"-"` // Don't serialize
-	Id     string         `json:"id"`
+	Regexp regexp2.Regexp `json:"-"`    // Don't serialize
 	Text   string         `json:"Text"` // The original regex text
 }

@@ -17,6 +17,10 @@ services:
     profiles: [ "disabled" ]
   search-rest-server:
     profiles: [ "disabled" ]
+  keywords-server:
+    image: docker.io/nginx:alpine
+    volumes:
+      - ./golang/internal/keywords/keywords.md:/usr/share/nginx/html/keywords.md:ro
   devcontainer:
     build:
       context: ./golang/
@@ -25,6 +29,7 @@ services:
     environment:
       - NATS_URL=nats-server
       - DEFUDDLE_SERVER=http://loadbalancer:80
+      - KEYWORDS_FILE_URL=http://keywords-server:80/keywords.md
     env_file:
       - ./.env
     volumes:

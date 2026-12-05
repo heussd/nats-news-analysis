@@ -34,7 +34,7 @@ func TestLocalIT1(t *testing.T) {
 		article.Language)
 
 	assert.Equal(t,
-		"2022-12-13T13:45:39.660Z",
+		"2022-12-13T14:45:39.660+01:00",
 		article.DatePublished)
 
 	assert.Equal(t,

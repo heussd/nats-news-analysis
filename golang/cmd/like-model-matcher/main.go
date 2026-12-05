@@ -44,7 +44,7 @@ func main() {
 						Url: news.URL,
 						Keywords: []model.Keyword{
 							{
-								Text: "Like Model",
+								Text: "# Like Model",
 							},
 						},
 					},

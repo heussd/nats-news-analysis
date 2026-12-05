@@ -12,7 +12,7 @@ import (
 
 var (
 	cachedKeywords  []model.Keyword
-	keywordsFileUrl = utils.GetEnv("KEYWORDS_FILE_URL", "https://raw.githubusercontent.com/heussd/nats-news-analysis/refs/heads/main/golang/internal/keywords/keywords.txt")
+	keywordsFileUrl = utils.GetEnv("KEYWORDS_FILE_URL", "https://raw.githubusercontent.com/heussd/nats-news-analysis/refs/heads/main/golang/internal/keywords/keywords.md")
 )
 
 func Match(s string) (matched []model.Keyword, err error) {
@@ -29,24 +29,6 @@ func Match(s string) (matched []model.Keyword, err error) {
 	return matched, nil
 }
 
-func humanReadable(regex string) string {
-	s := regex
-	var err error
-	for _, r := range cleanUpRegexes {
-		if s, err = r.Replace(s, " ", 0, -1); err != nil {
-			panic(err)
-		}
-	}
-
-	return strings.TrimSpace(s)
-}
-
-var cleanUpRegexes = []regexp2.Regexp{
-	*regexp2.MustCompile("[^a-zA-Z]", 0),
-	*regexp2.MustCompile("\\s\\S\\s", 0),
-	*regexp2.MustCompile("\\s\\s+", 0),
-}
-
 func CachedParsedKeywords() (keywords []model.Keyword, err error) {
 	plainKeywords, fromCache, err := cloudtextfile.CachedCloudTextFile(keywordsFileUrl)
 	if err != nil {
@@ -58,19 +40,37 @@ func CachedParsedKeywords() (keywords []model.Keyword, err error) {
 	}
 
 	keywords = []model.Keyword{}
+	textLabel := "-"
+	parserOn := false
 
-	for _, text := range plainKeywords {
-		if text == "" || strings.HasPrefix(text, "#") {
+	for _, line := range plainKeywords {
+		if strings.TrimSpace(line) == "" {
 			continue
 		}
 
-		fmt.Printf("Parsing \"%s\" as regex\n", text)
+		if strings.HasPrefix(strings.TrimSpace(line), "##") {
+			textLabel = strings.TrimSpace(strings.TrimPrefix(line, "##"))
+			println("Section:", textLabel)
+			continue
+		}
 
-		regex := regexp2.MustCompile(text, 0)
+		if strings.HasPrefix(strings.TrimSpace(line), "#") {
+			continue
+		}
+		if strings.HasPrefix(line, "```") {
+			parserOn = !parserOn
+			continue
+		}
+		if !parserOn {
+			continue
+		}
+
+		fmt.Printf("Parsing \"%s\" as regex\n", line)
+
+		regex := regexp2.MustCompile(line, 0)
 		keywords = append(keywords, model.Keyword{
 			Regexp: *regex,
-			Id:     humanReadable(text),
-			Text:   text,
+			Text:   textLabel,
 		})
 	}
 	cachedKeywords = keywords

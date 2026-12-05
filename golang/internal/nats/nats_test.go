@@ -45,7 +45,6 @@ func TestPushAndPull(t *testing.T) {
 			Keywords: []model.Keyword{
 				{
 					Text:   fmt.Sprintf("Test-%d", rand.Intn(1000)), // Avoid deduplication with random
-					Id:     fmt.Sprintf("test-id-%d", rand.Intn(10000)),
 					Regexp: *regexp2.MustCompile("(?i)^(?=.*(king|queen))(?=.*long).*", 0),
 				},
 			},
@@ -93,7 +92,6 @@ func TestGenerateMessageId(t *testing.T) {
 		Keywords: []model.Keyword{
 			{
 				Text:   "Test Keyword",
-				Id:     "test-id",
 				Regexp: *regexp2.MustCompile("(?i)^(?=.*(king|queen))(?=.*long).*", 0),
 			},
 		},

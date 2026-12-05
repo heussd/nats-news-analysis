@@ -11,15 +11,18 @@ func hasMatch(matched []model.Keyword, err error) bool {
 	return len(matched) > 0 && err == nil
 }
 
-func firstMatch(matched []model.Keyword, err error) string {
-	if hasMatch(matched, err) {
-		return matched[0].Text
-	}
-	return ""
-}
+func TestParser(t *testing.T) {
+	kw, err := CachedParsedKeywords()
+	assert.NoError(t, err)
 
-func init() {
-	keywordsFileUrl = "https://raw.githubusercontent.com/heussd/nats-news-analysis/refs/heads/main/golang/internal/keywords/keywords.txt"
+	assert.Equal(t, len(kw), 9)
+
+	assert.NotEmpty(t, kw)
+	assert.Equal(t, kw[0].Text, "Food")
+	assert.Equal(t, kw[0].Regexp.String(), "(?i)\\b(Apple|peach)")
+
+	assert.Equal(t, kw[1].Text, "Food")
+	assert.Equal(t, kw[1].Regexp.String(), "(?i)banana Split")
 }
 
 func TestLocalIT(t *testing.T) {
@@ -57,19 +60,4 @@ func TestLocalIT(t *testing.T) {
 	assert.Equal(t, true, hasMatch(Match("Long live the queen.")))
 
 	assert.Equal(t, false, hasMatch(Match("Like king and queen.")))
-}
-
-func TestStringMatchReturn(t *testing.T) {
-	text := firstMatch(Match("A little Peach a day"))
-	assert.Equal(t, "(?i)\\b(Apple|peach)", text)
-
-	text = firstMatch(Match("I like to eat delicious original organic-sourced pineapple pies twice a day"))
-	assert.Equal(t, "(?i)(delicious).*(pie|recipes)", text)
-
-	text = firstMatch(Match("Long live the queen. Something else"))
-	assert.Equal(t, "(?i)^(?=.*(king|queen))(?=.*long).*", text)
-}
-
-func TestHumanReadable(t *testing.T) {
-	assert.Equal(t, "delicious pie recipes", humanReadable("(?i)(delicious).*(pie|recipes)"))
 }

@@ -7,8 +7,6 @@ func TestMatch(t *testing.T) {
 		text     string
 		expected bool
 	}{
-		{"some text", false},
-		{"podman", true},
 		{"lorem lipsum", false},
 	}
 

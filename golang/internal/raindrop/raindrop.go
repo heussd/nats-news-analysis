@@ -23,10 +23,9 @@ func init() {
 }
 
 func Add(match *model.Match) (err error) {
-
 	var keywords []string
 	for _, v := range match.Keywords {
-		keywords = append(keywords, fmt.Sprintf("ⁿⁿᵃ %s", v.Text))
+		keywords = append(keywords, v.Text)
 	}
 
 	payload := postPayload{
