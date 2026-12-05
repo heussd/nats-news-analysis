@@ -38,6 +38,7 @@ services:
         restart: always
         depends_on:
             - nats-server
+            - loadbalancer
         deploy:
             replicas: 2
         environment:
@@ -61,13 +62,13 @@ services:
         restart: always
         depends_on:
             - nats-server
+            - like-model-server
         deploy:
             replicas: 1
         environment:
             - NATS_URL=nats-server:4222
             - NATS_SUBSCRIBE_SUBJECT=news.*
             - NATS_PUBLISH_SUBJECT=match-urls
-
     raindrop-integration:
         image: ghcr.io/heussd/nats-news-analysis/raindrop-integration:latest
         restart: always
