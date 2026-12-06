@@ -7,6 +7,7 @@ import (
 	"github.com/heussd/nats-news-analysis/internal/keywords"
 	"github.com/heussd/nats-news-analysis/internal/model"
 	queue "github.com/heussd/nats-news-analysis/internal/nats"
+	"github.com/heussd/nats-news-analysis/internal/truncate"
 	"github.com/heussd/nats-news-analysis/pkg/utils"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
@@ -18,6 +19,8 @@ var (
 	publishSubject   = utils.GetEnv("NATS_PUBLISH_SUBJECT", "match-urls")
 )
 
+const maxContentChars = 1000
+
 func main() {
 	// UNIX Time is faster and smaller than most timestamps
 	zerolog.TimeFieldFormat = zerolog.TimeFormatUnix
@@ -27,7 +30,7 @@ func main() {
 
 	err := queue.Subscribe(
 		func(news *model.News) {
-			text := fmt.Sprintf("%s %s %s", news.Title, news.Description, news.ContentRawText)
+			text := fmt.Sprintf("%s %s %s", news.Title, news.Description, truncate.AtSentence(news.ContentRawText, maxContentChars))
 
 			matchingStart := time.Now()
 			var matched []model.Keyword
