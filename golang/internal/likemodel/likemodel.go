@@ -17,14 +17,17 @@ var (
 
 func init() {
 	fmt.Printf("Using %s...\n", LikeModelServer)
-	for status := 0; status != 200; {
-		resp, _ := http.Get(LikeModelServer)
-		if resp == nil {
-			fmt.Printf("Waiting for %s to come up...\n", LikeModelServer)
-			time.Sleep(2 * time.Second)
-		} else {
-			status = resp.StatusCode
+	for {
+		resp, err := http.Get(LikeModelServer)
+		if err == nil {
+			resp.Body.Close()
+			if resp.StatusCode == http.StatusOK {
+				break
+			}
+			err = fmt.Errorf("status %d", resp.StatusCode)
 		}
+		fmt.Printf("%v, waiting for %s to come up...\n", err, LikeModelServer)
+		time.Sleep(5 * time.Second)
 	}
 }
 

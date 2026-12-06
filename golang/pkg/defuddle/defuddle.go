@@ -17,14 +17,17 @@ var DefuddleServer = utils.GetEnv("DEFUDDLE_SERVER", "http://loadbalancer:80")
 
 func init() {
 	fmt.Printf("Using %s...\n", DefuddleServer)
-	for status := 0; status != 200; {
-		resp, _ := http.Get(DefuddleServer)
-		if resp == nil {
-			fmt.Printf("Waiting for %s to come up...\n", DefuddleServer)
-			time.Sleep(2 * time.Second)
-		} else {
-			status = resp.StatusCode
+	for {
+		resp, err := http.Get(DefuddleServer + "/health")
+		if err == nil {
+			resp.Body.Close()
+			if resp.StatusCode == http.StatusOK {
+				break
+			}
+			err = fmt.Errorf("status %d", resp.StatusCode)
 		}
+		fmt.Printf("%v, waiting for %s to come up...\n", err, DefuddleServer)
+		time.Sleep(5 * time.Second)
 	}
 }
 
