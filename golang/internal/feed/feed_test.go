@@ -3,6 +3,7 @@ package feed
 import (
 	"testing"
 
+	"github.com/SlyMarbo/rss"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -18,6 +19,17 @@ func TestLocalIT(t *testing.T) {
 	assert.True(t, len(fetchNoErr(t, "https://neverworkintheory.org/atom.xml")) > 0)
 }
 
+func TestTechMeme(t *testing.T) {
+	res, err := FetchFeedAndExtractArticleUrls("https://www.techmeme.com/feed.xml")
+	assert.NoError(t, err)
+	assert.Nil(t, err)
+	assert.True(t, len(res) > 0)
+
+	first := res[0]
+	assert.NotEmpty(t, first)
+	assert.NotContains(t, first, "https://www.techmeme.com")
+}
+
 func TestError(t *testing.T) {
 	_, err := FetchFeedAndExtractArticleUrls("hello world")
 	assert.Error(t, err)
@@ -26,4 +38,12 @@ func TestError(t *testing.T) {
 func TestBaseUrl(t *testing.T) {
 	assert.Equal(t, "https://www.example.com", getBaseUrl("https://www.example.com/feed.xml"))
 	assert.Equal(t, "https://user:pass@localhost:8080", getBaseUrl("https://user:pass@localhost:8080/user/1000/profile?p=n#abc"))
+}
+
+func TestTechmemeArticleLinkHelper(t *testing.T) {
+	item := &rss.Item{
+		Summary: `<a href="https://example.com/123">Article</a><a href="https://example.com/456">Article 2</a>`,
+	}
+	link := techmemeArticleLinkHelper(item)
+	assert.Equal(t, "https://example.com/123", link)
 }

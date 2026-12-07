@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -24,7 +25,7 @@ func getBaseUrl(s string) string {
 }
 
 var TimeoutFetchFunc = func(url string) (resp *http.Response, err error) {
-	var client = &http.Client{
+	client := &http.Client{
 		Timeout: time.Second * 60,
 	}
 	return client.Get(url)
@@ -51,6 +52,10 @@ func FetchFeedAndExtractArticleUrls(feedUrl string) (articleUrls []string, err e
 			link = getBaseUrl(feedUrl) + "/" + link
 		}
 
+		if strings.HasPrefix(link, "https://www.techmeme.com") {
+			link = techmemeArticleLinkHelper(item)
+		}
+
 		articleUrls = append(articleUrls, link)
 	}
 
@@ -59,4 +64,13 @@ func FetchFeedAndExtractArticleUrls(feedUrl string) (articleUrls []string, err e
 	}
 
 	return articleUrls, nil
+}
+
+var firstHrefRegex = regexp.MustCompile(`(?i)href="(https?://[^"]+)"`)
+
+func techmemeArticleLinkHelper(item *rss.Item) string {
+	if m := firstHrefRegex.FindStringSubmatch(item.Summary); m != nil {
+		return m[1]
+	}
+	return ""
 }
