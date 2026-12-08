@@ -47,3 +47,18 @@ func TestTechmemeArticleLinkHelper(t *testing.T) {
 	link := techmemeArticleLinkHelper(item)
 	assert.Equal(t, "https://example.com/123", link)
 }
+
+func TestFilter(t *testing.T) {
+	testTitles := map[string]bool{
+		"PARTNER CONTENT:":    true,
+		"SPONSORED:":          true,
+		"SPONSORED ":          false,
+		"NOT SPONSORED":       false,
+		"Just a random title": false,
+	}
+
+	for title, expected := range testTitles {
+		item := &rss.Item{Title: title}
+		assert.Equal(t, expected, filteredOut(item), title)
+	}
+}

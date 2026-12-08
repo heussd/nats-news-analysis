@@ -47,6 +47,10 @@ func FetchFeedAndExtractArticleUrls(feedUrl string) (articleUrls []string, err e
 	for _, item := range feed.Items {
 		link := item.Link
 
+		if filteredOut(item) {
+			continue
+		}
+
 		// Some feeds only serve relative article urls
 		if !strings.HasPrefix(link, "http") {
 			link = getBaseUrl(feedUrl) + "/" + link
@@ -73,4 +77,18 @@ func techmemeArticleLinkHelper(item *rss.Item) string {
 		return m[1]
 	}
 	return ""
+}
+
+var filteredTitles = []string{
+	"PARTNER CONTENT:",
+	"SPONSORED:",
+}
+
+func filteredOut(item *rss.Item) bool {
+	for _, filteredTitle := range filteredTitles {
+		if strings.HasPrefix(item.Title, filteredTitle) {
+			return true
+		}
+	}
+	return false
 }
