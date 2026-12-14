@@ -1,0 +1,145 @@
+# Observability add-on. Usage:
+#   docker compose -f compose.yml -f compose.obs.yml up -d
+# Grafana: http://localhost:3000  |  Alloy UI: http://localhost:12345
+#
+# Alloy collects logs of all containers (via Docker socket) -> Loki,
+# and scrapes NATS (via nats-exporter) + container metrics (cAdvisor) -> Prometheus.
+
+services:
+    alloy:
+        image: grafana/alloy:v1.10.0
+        restart: always
+        command: run --server.http.listen-addr=0.0.0.0:12345 /etc/alloy/config.alloy
+        configs:
+            - source: alloy
+              target: /etc/alloy/config.alloy
+        volumes:
+            - /var/run/docker.sock:/var/run/docker.sock:ro
+            # cAdvisor needs host views
+            - /:/rootfs:ro
+            - /sys:/sys:ro
+            - /var/lib/docker/:/var/lib/docker:ro
+        privileged: true
+        ports:
+            - '12345:12345'
+        depends_on:
+            - loki
+            - prometheus
+
+    loki:
+        image: grafana/loki:3.5.0
+        restart: always
+        command: -config.file=/etc/loki/local-config.yaml
+
+    prometheus:
+        image: prom/prometheus:v3.5.0
+        restart: always
+        command:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.path=/prometheus
+            - --web.enable-remote-write-receiver
+
+    nats-exporter:
+        image: natsio/prometheus-nats-exporter:latest
+        restart: always
+        command: ['-varz', '-connz', '-subz', '-jsz=all', 'http://nats-server:8222']
+        depends_on:
+            - nats-server
+
+    grafana:
+        image: grafana/grafana:12.1.0
+        restart: always
+        configs:
+            - source: grafana-datasources
+              target: /etc/grafana/provisioning/datasources/datasources.yaml
+            - source: grafana-dashboards
+              target: /etc/grafana/provisioning/dashboards/dashboards.yaml
+        volumes:
+            - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+        environment:
+            - GF_AUTH_ANONYMOUS_ENABLED=true
+            - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+            - GF_AUTH_DISABLE_LOGIN_FORM=true
+            - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/var/lib/grafana/dashboards/overview.json
+        ports:
+            - '3000:3000'
+
+configs:
+    alloy:
+        content: |
+            discovery.docker "containers" {
+              host = "unix:///var/run/docker.sock"
+            }
+
+            discovery.relabel "containers" {
+              targets = []
+              rule {
+                source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+                target_label  = "service"
+              }
+              rule {
+                source_labels = ["__meta_docker_container_name"]
+                regex         = "/(.*)"
+                target_label  = "container"
+              }
+            }
+
+            loki.source.docker "containers" {
+              host          = "unix:///var/run/docker.sock"
+              targets       = discovery.docker.containers.targets
+              relabel_rules = discovery.relabel.containers.rules
+              forward_to    = [loki.write.default.receiver]
+            }
+
+            loki.write "default" {
+              endpoint {
+                url = "http://loki:3100/loki/api/v1/push"
+              }
+            }
+
+            prometheus.scrape "nats" {
+              targets         = [{"__address__" = "nats-exporter:7777"}]
+              scrape_interval = "5s"
+              scrape_timeout  = "4s"
+              forward_to      = [prometheus.remote_write.default.receiver]
+            }
+
+            prometheus.exporter.cadvisor "containers" {
+              docker_host      = "unix:///var/run/docker.sock"
+              docker_only      = true
+              storage_duration = "5m"
+            }
+
+            prometheus.scrape "cadvisor" {
+              targets         = prometheus.exporter.cadvisor.containers.targets
+              scrape_interval = "10s"
+              forward_to      = [prometheus.remote_write.default.receiver]
+            }
+
+            prometheus.remote_write "default" {
+              endpoint {
+                url = "http://prometheus:9090/api/v1/write"
+              }
+            }
+
+    grafana-datasources:
+        content: |
+            apiVersion: 1
+            datasources:
+              - name: Prometheus
+                uid: prometheus
+                type: prometheus
+                url: http://prometheus:9090
+                isDefault: true
+              - name: Loki
+                uid: loki
+                type: loki
+                url: http://loki:3100
+
+    grafana-dashboards:
+        content: |
+            apiVersion: 1
+            providers:
+              - name: default
+                options:
+                  path: /var/lib/grafana/dashboards
