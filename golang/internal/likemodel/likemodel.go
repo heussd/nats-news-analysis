@@ -2,11 +2,13 @@ package likemodel
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"time"
 
+	"github.com/heussd/nats-news-analysis/internal/tracing"
 	"github.com/heussd/nats-news-analysis/pkg/utils"
 )
 
@@ -31,19 +33,19 @@ func init() {
 	}
 }
 
-func Classify(text string) (bool, error) {
-	client := &http.Client{}
+var client = &http.Client{Transport: tracing.Transport(nil, "like-model")}
 
+func Classify(ctx context.Context, text string) (bool, error) {
 	jsonData := map[string]interface{}{
 		"text": text,
 	}
 	jsonBytes, _ := json.Marshal(jsonData)
 
-	req, err := http.NewRequest("POST", LikeModelServer+"/classify", bytes.NewBuffer(jsonBytes))
-	req.Header.Set("Content-Type", "application/json")
+	req, err := http.NewRequestWithContext(ctx, "POST", LikeModelServer+"/classify", bytes.NewBuffer(jsonBytes))
 	if err != nil {
-		panic(err)
+		return false, err
 	}
+	req.Header.Set("Content-Type", "application/json")
 
 	var response *http.Response
 	response, err = client.Do(req)

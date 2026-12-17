@@ -1,6 +1,7 @@
 package feed
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/SlyMarbo/rss"
+	"github.com/heussd/nats-news-analysis/internal/tracing"
 )
 
 // https://stackoverflow.com//questions/72387330/how-to-extract-base-url-using-golang#answer-72387843
@@ -24,16 +26,25 @@ func getBaseUrl(s string) string {
 	return u.String()
 }
 
-var TimeoutFetchFunc = func(url string) (resp *http.Response, err error) {
-	client := &http.Client{
-		Timeout: time.Second * 60,
-	}
-	return client.Get(url)
+var client = &http.Client{
+	Timeout:   time.Second * 60,
+	Transport: tracing.Transport(nil, "rss-feed"),
 }
 
-func FetchFeedAndExtractArticleUrls(feedUrl string) (articleUrls []string, err error) {
+// fetchFunc returns an rss fetch function whose requests belong to ctx's trace.
+func fetchFunc(ctx context.Context) rss.FetchFunc {
+	return func(url string) (*http.Response, error) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		if err != nil {
+			return nil, err
+		}
+		return client.Do(req)
+	}
+}
+
+func FetchFeedAndExtractArticleUrls(ctx context.Context, feedUrl string) (articleUrls []string, err error) {
 	var feed *rss.Feed
-	if feed, err = rss.FetchByFunc(TimeoutFetchFunc, feedUrl); err != nil {
+	if feed, err = rss.FetchByFunc(fetchFunc(ctx), feedUrl); err != nil {
 		return articleUrls, fmt.Errorf("failed to fetch %s: %w", feedUrl, err)
 	}
 

@@ -3,9 +3,24 @@
 # Grafana: http://localhost:3000  |  Alloy UI: http://localhost:12345
 #
 # Alloy collects logs of all containers (via Docker socket) -> Loki,
-# and scrapes NATS (via nats-exporter) + container metrics (cAdvisor) -> Prometheus.
+# scrapes NATS (via nats-exporter) + container metrics (cAdvisor) -> Prometheus,
+# and receives OTLP traces from the Go services -> Tempo.
+# Tempo derives a service graph + span metrics and writes them to Prometheus.
+
+x-otel: &otel
+    environment:
+        OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
 
 services:
+    # Enable trace export for the Go services (see golang/internal/tracing).
+    feed-feeder: *otel
+    article-feeder: *otel
+    news-feeder: *otel
+    keyword-matcher: *otel
+    like-model-matcher: *otel
+    raindrop-integration: *otel
+    n-gram-analysis: *otel
+
     alloy:
         image: grafana/alloy:v1.10.0
         restart: always
@@ -25,11 +40,24 @@ services:
         depends_on:
             - loki
             - prometheus
+            - tempo
 
     loki:
         image: grafana/loki:3.5.0
         restart: always
         command: -config.file=/etc/loki/local-config.yaml
+        volumes:
+            - loki-data:/loki
+
+    tempo:
+        image: grafana/tempo:2.8.2
+        restart: always
+        command: -config.file=/etc/tempo/tempo.yaml
+        configs:
+            - source: tempo
+              target: /etc/tempo/tempo.yaml
+        volumes:
+            - tempo-data:/var/tempo
 
     prometheus:
         image: prom/prometheus:v3.5.0
@@ -38,6 +66,7 @@ services:
             - --config.file=/etc/prometheus/prometheus.yml
             - --storage.tsdb.path=/prometheus
             - --web.enable-remote-write-receiver
+            - --enable-feature=exemplar-storage
 
     nats-exporter:
         image: natsio/prometheus-nats-exporter:latest
@@ -116,6 +145,33 @@ configs:
               forward_to      = [prometheus.remote_write.default.receiver]
             }
 
+            otelcol.receiver.otlp "default" {
+              grpc {
+                endpoint = "0.0.0.0:4317"
+              }
+              http {
+                endpoint = "0.0.0.0:4318"
+              }
+              output {
+                traces = [otelcol.processor.batch.default.input]
+              }
+            }
+
+            otelcol.processor.batch "default" {
+              output {
+                traces = [otelcol.exporter.otlp.tempo.input]
+              }
+            }
+
+            otelcol.exporter.otlp "tempo" {
+              client {
+                endpoint = "tempo:4317"
+                tls {
+                  insecure = true
+                }
+              }
+            }
+
             prometheus.remote_write "default" {
               endpoint {
                 url = "http://prometheus:9090/api/v1/write"
@@ -131,10 +187,37 @@ configs:
                 type: prometheus
                 url: http://prometheus:9090
                 isDefault: true
+                jsonData:
+                  exemplarTraceIdDestinations:
+                    - name: traceID
+                      datasourceUid: tempo
               - name: Loki
                 uid: loki
                 type: loki
                 url: http://loki:3100
+                jsonData:
+                  derivedFields:
+                    - name: TraceID
+                      matcherRegex: '"trace_id":"(\w+)"'
+                      datasourceUid: tempo
+                      url: '$$$${__value.raw}'
+              - name: Tempo
+                uid: tempo
+                type: tempo
+                url: http://tempo:3200
+                jsonData:
+                  tracesToLogsV2:
+                    datasourceUid: loki
+                    spanStartTimeShift: -5m
+                    spanEndTimeShift: 5m
+                    filterByTraceID: true
+                    tags:
+                      - key: service.name
+                        value: service
+                  serviceMap:
+                    datasourceUid: prometheus
+                  nodeGraph:
+                    enabled: true
 
     grafana-dashboards:
         content: |
@@ -143,3 +226,54 @@ configs:
               - name: default
                 options:
                   path: /var/lib/grafana/dashboards
+
+    tempo:
+        content: |
+            stream_over_http_enabled: true
+            server:
+              http_listen_port: 3200
+              log_level: warn
+            distributor:
+              receivers:
+                otlp:
+                  protocols:
+                    grpc:
+                      endpoint: 0.0.0.0:4317
+            ingester:
+              max_block_duration: 5m
+            compactor:
+              compaction:
+                block_retention: 72h
+            metrics_generator:
+              registry:
+                external_labels:
+                  source: tempo
+              storage:
+                path: /var/tempo/generator/wal
+                remote_write:
+                  - url: http://prometheus:9090/api/v1/write
+                    send_exemplars: true
+              traces_storage:
+                path: /var/tempo/generator/traces
+              processor:
+                local_blocks:
+                  # Keep all spans (not only server/root spans): needed for
+                  # TraceQL metrics / Grafana Traces Drilldown on our
+                  # producer/consumer/client spans.
+                  filter_server_spans: false
+                  flush_to_storage: true
+            storage:
+              trace:
+                backend: local
+                wal:
+                  path: /var/tempo/wal
+                local:
+                  path: /var/tempo/blocks
+            overrides:
+              defaults:
+                metrics_generator:
+                  processors: [service-graphs, span-metrics, local-blocks]
+
+volumes:
+    loki-data:
+    tempo-data:

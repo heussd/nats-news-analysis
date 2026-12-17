@@ -1,6 +1,7 @@
 package raindrop
 
 import (
+	"context"
 	"testing"
 
 	"github.com/heussd/nats-news-analysis/internal/model"
@@ -18,6 +19,6 @@ func TestAdd(t *testing.T) {
 				Text: "(?i)(delicious).*(pie|recipes)",
 			}},
 	}
-	err := Add(&m)
+	err := Add(context.Background(), &m)
 	assert.NoError(t, err)
 }

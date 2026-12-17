@@ -1,6 +1,9 @@
 package likemodel
 
-import "testing"
+import (
+	"context"
+	"testing"
+)
 
 func TestMatch(t *testing.T) {
 	tests := []struct {
@@ -11,7 +14,7 @@ func TestMatch(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		result, err := Classify(tt.text)
+		result, err := Classify(context.Background(), tt.text)
 		if err != nil {
 			t.Errorf("Classify(%q) returned error: %v", tt.text, err)
 		}

@@ -2,6 +2,7 @@ package defuddle
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -10,8 +11,15 @@ import (
 
 	"github.com/heussd/nats-news-analysis/internal/htmlsanitise"
 	"github.com/heussd/nats-news-analysis/internal/model"
+	"github.com/heussd/nats-news-analysis/internal/tracing"
 	"github.com/heussd/nats-news-analysis/pkg/utils"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
+
+var tracer = otel.Tracer("github.com/heussd/nats-news-analysis/pkg/defuddle")
 
 var DefuddleServer = utils.GetEnv("DEFUDDLE_SERVER", "http://loadbalancer:80")
 
@@ -31,8 +39,29 @@ func init() {
 	}
 }
 
-func RetrieveFullText(url string) (news model.News, err error) {
-	client := &http.Client{}
+// Above nginx's default proxy_read_timeout (60s), so the loadbalancer answers first;
+// still bounds requests when DEFUDDLE_SERVER points directly at defuddle.
+var client = &http.Client{Timeout: 90 * time.Second, Transport: tracing.Transport(nil, "defuddle")}
+
+const maxAttempts = 3
+
+func RetrieveFullText(ctx context.Context, url string) (news model.News, err error) {
+	// One span for the whole extraction (incl. retries); each HTTP attempt is a
+	// "POST defuddle" child span.
+	ctx, span := tracer.Start(ctx, "defuddle", trace.WithSpanKind(trace.SpanKindInternal))
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, err.Error())
+		} else {
+			span.SetAttributes(
+				attribute.String("defuddle.domain", news.Domain),
+				attribute.Int("defuddle.word_count", news.WordCount),
+				attribute.Int("defuddle.content_length", len(news.Content)),
+			)
+		}
+		span.End()
+	}()
 
 	jsonData := map[string]interface{}{
 		"url": url,
@@ -47,49 +76,62 @@ func RetrieveFullText(url string) (news model.News, err error) {
 	}
 	jsonBytes, _ := json.Marshal(jsonData)
 
-	req, err := http.NewRequest("POST", DefuddleServer+"/parse", bytes.NewBuffer(jsonBytes))
-	req.Header.Set("Content-Type", "application/json")
-	if err != nil {
-		panic(err)
-	}
-
-	var response *http.Response
-	status := 0 // If not overwritten indicates failure
+	var body []byte
 	backoff := 2 * time.Second
-	const maxBackoff = 10 * time.Second
-	for {
-		var err error
-
-		if response, err = client.Do(req); err == nil {
-			status = response.StatusCode
-			defer response.Body.Close()
-			if status == 200 {
-				break
-			}
-		}
-
-		fmt.Printf("HTTP request failed with status code %d, retrying in %s...\n", status, backoff)
-		time.Sleep(backoff)
-		if backoff *= 2; backoff > maxBackoff {
+	for attempt := 1; ; attempt++ {
+		span.SetAttributes(attribute.Int("defuddle.attempts", attempt))
+		if body, err = parse(ctx, jsonBytes); err == nil {
 			break
 		}
-	}
-
-	if status != 200 {
-		return news, fmt.Errorf("failed to retrieve full text, status code: %d", status)
-	}
-
-	var body []byte
-	if body, err = io.ReadAll(response.Body); err != nil {
-		return news, fmt.Errorf("failed to read response body: %w", err)
+		span.AddEvent("attempt failed", trace.WithAttributes(
+			attribute.Int("attempt", attempt),
+			attribute.String("error", err.Error())))
+		if attempt == maxAttempts {
+			return news, fmt.Errorf("failed to retrieve full text after %d attempts: %w", attempt, err)
+		}
+		fmt.Printf("Defuddle request for %s failed (%v), retrying in %s...\n", url, err, backoff)
+		select {
+		case <-time.After(backoff):
+		case <-ctx.Done():
+			return news, fmt.Errorf("retrying aborted after %d attempts: %w", attempt, context.Cause(ctx))
+		}
+		backoff *= 2
 	}
 
 	if err = json.Unmarshal(body, &news); err != nil {
-		return news, fmt.Errorf("invalid JSON response")
+		return news, fmt.Errorf("invalid JSON response: %w", err)
 	}
 
 	news.ContentRawText = htmlsanitise.Sanitize(news.Content)
 
 	news.URL = url
 	return news, nil
+}
+
+// parse sends one POST /parse request. The request is built fresh on every call,
+// because a request body can only be read once.
+func parse(ctx context.Context, jsonBytes []byte) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, "POST", DefuddleServer+"/parse", bytes.NewReader(jsonBytes))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		// Drain so the connection can be reused.
+		_, _ = io.Copy(io.Discard, resp.Body)
+		return nil, fmt.Errorf("status code %d", resp.StatusCode)
+	}
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read response body: %w", err)
+	}
+	return body, nil
 }

@@ -1,6 +1,7 @@
 package nats
 
 import (
+	"context"
 	"fmt"
 	"math/rand"
 	"testing"
@@ -40,6 +41,7 @@ func TestPushAndPull(t *testing.T) {
 
 	url := "https://www.tagesschau.de/"
 	_, err = Publish(
+		context.Background(),
 		model.Match{
 			Url: url,
 			Keywords: []model.Keyword{
@@ -53,7 +55,8 @@ func TestPushAndPull(t *testing.T) {
 	)
 	assert.NoError(t, err)
 	err = Subscribe(
-		func(m *model.Match) {
+		context.Background(),
+		func(_ context.Context, m *model.Match) {
 			fmt.Printf("%+v\n", m)
 			assert.Equal(t, url, m.Url)
 		},

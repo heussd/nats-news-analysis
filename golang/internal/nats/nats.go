@@ -2,9 +2,11 @@
 package nats
 
 import (
+	"context"
 	"crypto/sha1"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -13,9 +15,17 @@ import (
 	"time"
 
 	"github.com/heussd/nats-news-analysis/internal/model"
+	"github.com/heussd/nats-news-analysis/internal/tracing"
 	"github.com/heussd/nats-news-analysis/pkg/utils"
 	"github.com/nats-io/nats.go"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
 )
+
+var tracer = otel.Tracer("github.com/heussd/nats-news-analysis/internal/nats")
 
 var (
 	nc *nats.Conn
@@ -62,8 +72,23 @@ func init() {
 	}
 }
 
+const (
+	fetchWait = 60 * time.Second
+	// messageTimeout bounds the processing of one message, incl. retries of
+	// downstream calls (e.g. defuddle: 3 × 90s + backoff).
+	messageTimeout = 5 * time.Minute
+	// inProgressInterval must stay below the consumer's AckWait (default 30s).
+	inProgressInterval = 10 * time.Second
+)
+
+// Subscribe calls f for each message until ctx is cancelled.
+//
+// A message is acked after f returns, or nak'ed for immediate redelivery if
+// ctx got cancelled meanwhile. Errors inside f are f's to handle; the message
+// is acked anyway, so it is not retried forever.
 func Subscribe[T model.PayloadTypes](
-	f func(m *T),
+	ctx context.Context,
+	f func(ctx context.Context, m *T),
 	opts ...func(*NatsSubscribeOpts),
 ) (err error) {
 	props := GetDefaultStreamConfig[T]()
@@ -86,54 +111,136 @@ func Subscribe[T model.PayloadTypes](
 		return fmt.Errorf("failed to pull subscribe: %w", err)
 	}
 
-	for {
-		msgs, err := sub.Fetch(
-			NatsPullConsumerBatchSizeInt,
-			nats.MaxWait(60*time.Second))
+	for ctx.Err() == nil {
+		fetchCtx, cancel := context.WithTimeout(ctx, fetchWait)
+		msgs, err := sub.Fetch(NatsPullConsumerBatchSizeInt, nats.Context(fetchCtx))
+		cancel()
+		if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+			continue // nothing to fetch, or shutdown
+		}
 		if err != nil {
-			if err == nats.ErrTimeout {
-				time.Sleep(500 * time.Millisecond)
+			return fmt.Errorf("fetch failed: %w", err)
+		}
+
+		// Messages may wait for their predecessors in the batch longer than AckWait.
+		stop := keepInProgress(msgs)
+		for _, msg := range msgs {
+			if ctx.Err() != nil {
+				msg.Nak() // shutdown: hand the rest of the batch back
 				continue
 			}
-			log.Printf("Fetch error: %v", err)
-			panic(err)
+			process(ctx, msg, props.ConsumerName, f)
 		}
-
-		for _, msg := range msgs {
-			msg.Ack()
-
-			var obj *T
-
-			if err := json.Unmarshal([]byte(string(msg.Data)), &obj); err != nil {
-				return fmt.Errorf("failed to unmarshall %w", err)
-			}
-			f(obj)
-		}
+		stop()
 
 		if props.TerminateAfterOneMessage {
 			break
 		}
 	}
 
-	return nil
+	// Acks are sent asynchronously; push them out before the process exits.
+	return nc.Flush()
+}
+
+// keepInProgress resets the AckWait of msgs until stop is called.
+// Messages that are acked meanwhile are skipped by nats.
+func keepInProgress(msgs []*nats.Msg) (stop func()) {
+	ticker := time.NewTicker(inProgressInterval)
+	done := make(chan struct{})
+	go func() {
+		for {
+			select {
+			case <-done:
+				return
+			case <-ticker.C:
+				for _, msg := range msgs {
+					msg.InProgress()
+				}
+			}
+		}
+	}()
+	return func() {
+		ticker.Stop()
+		close(done)
+	}
+}
+
+func process[T model.PayloadTypes](ctx context.Context, msg *nats.Msg, consumer string, f func(ctx context.Context, m *T)) {
+	msgCtx, cancel := context.WithTimeout(ctx, messageTimeout)
+	defer cancel()
+
+	// Continue the trace of the publisher (if any) via the message headers.
+	msgCtx = otel.GetTextMapPropagator().Extract(msgCtx, propagation.HeaderCarrier(msg.Header))
+	msgCtx, span := tracer.Start(msgCtx, "process "+msg.Subject,
+		trace.WithSpanKind(trace.SpanKindConsumer),
+		trace.WithAttributes(
+			attribute.String("messaging.system", "nats"),
+			attribute.String("messaging.operation.type", "process"),
+			attribute.String("messaging.destination.name", msg.Subject),
+			attribute.String("messaging.consumer.group.name", consumer),
+		))
+	defer span.End()
+
+	var obj *T
+	if err := json.Unmarshal(msg.Data, &obj); err != nil {
+		tracing.Error(msgCtx, fmt.Errorf("failed to unmarshal: %w", err))
+		log.Printf("Dropping undecodable message on %s: %v", msg.Subject, err)
+		msg.Term() // redelivery cannot fix it
+		return
+	}
+	if obj != nil {
+		// Tag this span and everything below it with the URL being processed.
+		msgCtx = tracing.WithURL(msgCtx, (*obj).GetUrl())
+	}
+
+	f(msgCtx, obj)
+
+	if ctx.Err() != nil {
+		msg.Nak() // interrupted by shutdown
+		return
+	}
+	msg.Ack()
 }
 
 func Publish[T model.PayloadTypes](
+	ctx context.Context,
 	message T,
 	opts ...func(*NatsPublishOpts),
 ) (*nats.PubAck, error) {
-	props := defaultNatsPublishOpts
+	// Copy, so options don't leak into the defaults of subsequent calls.
+	props := *defaultNatsPublishOpts
 	for _, opt := range opts {
-		opt(props)
+		opt(&props)
 	}
 
 	// Workaround for https://github.com/nats-io/nats-server/issues/3272
 	// Use KV storage for remembering what we already put on the queue.
 	if props.PersistDeduplication && hasKV(message.GetUrl()) {
-		return nil, nil
+		return nil, nil // nothing sent, so no span either
 	}
 
+	spanOpts := []trace.SpanStartOption{
+		trace.WithSpanKind(trace.SpanKindProducer),
+		trace.WithAttributes(
+			attribute.String("messaging.system", "nats"),
+			attribute.String("messaging.operation.type", "send"),
+			attribute.String("messaging.destination.name", props.Subject),
+			attribute.String("messaging.message.id", props.NatsMessageID),
+			// Overrides a URL inherited from ctx: this span is about the message sent.
+			attribute.String(tracing.URLAttribute, message.GetUrl()),
+		),
+	}
+	if props.NewTrace {
+		// Start a new trace for this message, linked to the current span.
+		spanOpts = append(spanOpts,
+			trace.WithNewRoot(),
+			trace.WithLinks(trace.LinkFromContext(ctx)))
+	}
+	ctx, span := tracer.Start(ctx, "publish "+props.Subject, spanOpts...)
+	defer span.End()
+
 	headers := nats.Header{}
+	otel.GetTextMapPropagator().Inject(ctx, propagation.HeaderCarrier(headers))
 
 	if props.NatsMessageID != "" {
 		headers.Add(nats.MsgIdHdr, props.NatsMessageID)
@@ -142,6 +249,8 @@ func Publish[T model.PayloadTypes](
 	var data []byte
 	var err error
 	if data, err = json.Marshal(message); err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "cannot marshal")
 		return nil, fmt.Errorf("cannot marshal: %w", err)
 	}
 
@@ -153,8 +262,11 @@ func Publish[T model.PayloadTypes](
 
 	var pubAck *nats.PubAck
 	if pubAck, err = js.PublishMsg(msg); err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "publish failed")
 		return nil, fmt.Errorf("publish failed: %w", err)
 	}
+	span.SetAttributes(attribute.Bool("messaging.nats.duplicate", pubAck.Duplicate))
 
 	if props.PersistDeduplication {
 		putKV(message.GetUrl())

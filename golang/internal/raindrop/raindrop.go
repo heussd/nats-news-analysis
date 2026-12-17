@@ -2,12 +2,14 @@ package raindrop
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"strconv"
 
 	"github.com/heussd/nats-news-analysis/internal/model"
+	"github.com/heussd/nats-news-analysis/internal/tracing"
 	"github.com/heussd/nats-news-analysis/pkg/utils"
 )
 
@@ -22,7 +24,9 @@ func init() {
 	utils.RequireNotEmpty(RaindropAccessToken, "RAINDROP_ACCESS_TOKEN")
 }
 
-func Add(match *model.Match) (err error) {
+var client = &http.Client{Transport: tracing.Transport(nil, "raindrop")}
+
+func Add(ctx context.Context, match *model.Match) (err error) {
 	var keywords []string
 	for _, v := range match.Keywords {
 		keywords = append(keywords, v.Text)
@@ -42,16 +46,20 @@ func Add(match *model.Match) (err error) {
 		return fmt.Errorf("cannot unmarshall: %w", err)
 	}
 
-	req, err := http.NewRequest(
+	req, err := http.NewRequestWithContext(
+		ctx,
 		"POST",
 		"https://api.raindrop.io/rest/v1/raindrop?=",
 		bytes.NewBuffer(jsonBytes))
+	if err != nil {
+		return fmt.Errorf("cannot create request: %w", err)
+	}
 
 	req.Header.Add("Content-Type", "application/json")
 	req.Header.Add("Authorization", "Bearer "+RaindropAccessToken)
 
 	var res *http.Response
-	if res, err = http.DefaultClient.Do(req); err != nil {
+	if res, err = client.Do(req); err != nil {
 		return fmt.Errorf("error doing request: %w", err)
 	}
 

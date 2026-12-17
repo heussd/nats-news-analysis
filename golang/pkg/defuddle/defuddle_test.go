@@ -1,6 +1,7 @@
 package defuddle
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -9,7 +10,7 @@ import (
 
 func TestLocalIT1(t *testing.T) {
 	url := "https://www.tagesschau.de/wissen/technologie/agri-photovoltaik-103.html"
-	article, err := RetrieveFullText(url)
+	article, err := RetrieveFullText(context.Background(), url)
 
 	assert.NoError(t, err)
 
@@ -59,7 +60,7 @@ func TestLocalIT1(t *testing.T) {
 }
 
 func TestHasHTML(t *testing.T) {
-	fulltext, _ := RetrieveFullText("https://www.tagesschau.de/wissen/technologie/agri-photovoltaik-103.html")
+	fulltext, _ := RetrieveFullText(context.Background(), "https://www.tagesschau.de/wissen/technologie/agri-photovoltaik-103.html")
 	fulltext.Content = fulltext.Content + " <p>"
 
 	assert.Equal(t, true, strings.Contains(fulltext.Content, "<p>"))

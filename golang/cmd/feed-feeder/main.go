@@ -1,14 +1,19 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"net/url"
+	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/heussd/nats-news-analysis/internal/cloudtextfile"
 	"github.com/heussd/nats-news-analysis/internal/model"
 	"github.com/heussd/nats-news-analysis/internal/nats"
+	"github.com/heussd/nats-news-analysis/internal/tracing"
 	"github.com/heussd/nats-news-analysis/pkg/utils"
 )
 
@@ -20,6 +25,11 @@ var (
 var publishSubject = "feed-urls"
 
 func main() {
+	defer tracing.Init("feed-feeder")()
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
 	nats.WaitFor(publishSubject)
 
 	for {
@@ -42,7 +52,9 @@ func main() {
 			}
 
 			fmt.Printf("Publishing url %s\n", u.String())
+			// ctx carries no span: every feed URL starts its own trace.
 			if _, err = nats.Publish(
+				ctx,
 				model.Feed{
 					Url: u.String(),
 				},
@@ -56,6 +68,10 @@ func main() {
 		}
 
 		fmt.Printf("Waiting for %s\n", waitTime)
-		time.Sleep(waitTime)
+		select {
+		case <-time.After(waitTime):
+		case <-ctx.Done():
+			return
+		}
 	}
 }

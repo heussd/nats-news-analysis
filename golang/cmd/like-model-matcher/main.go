@@ -1,12 +1,17 @@
 package main
 
 import (
+	"context"
 	"fmt"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/heussd/nats-news-analysis/internal/likemodel"
 	"github.com/heussd/nats-news-analysis/internal/model"
 	queue "github.com/heussd/nats-news-analysis/internal/nats"
+	"github.com/heussd/nats-news-analysis/internal/tracing"
 	"github.com/heussd/nats-news-analysis/pkg/utils"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
@@ -19,27 +24,35 @@ var (
 )
 
 func main() {
+	defer tracing.Init("like-model-matcher")()
+
 	// UNIX Time is faster and smaller than most timestamps
 	zerolog.TimeFieldFormat = zerolog.TimeFormatUnix
 	logger := log.With().
 		Str("service", "like-model-matcher-go").
 		Logger()
 
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
 	err := queue.Subscribe(
-		func(news *model.News) {
+		ctx,
+		func(ctx context.Context, news *model.News) {
 			text := fmt.Sprintf("%s %s %s", news.Title, news.Description, news.ContentRawText)
 
 			matchingStart := time.Now()
 			var liked bool
 			var err error
-			if liked, err = likemodel.Classify(text); err != nil {
-				logger.Error().Err(err).Msg("Failed to classify text")
+			if liked, err = likemodel.Classify(ctx, text); err != nil {
+				tracing.Error(ctx, err)
+				logger.Error().Err(err).Str("trace_id", tracing.TraceID(ctx)).Msg("Failed to classify text")
 				return
 			}
 			matchingTime := time.Since(matchingStart)
 
 			if liked {
 				_, err := queue.Publish(
+					ctx,
 					model.Match{
 						Url: news.URL,
 						Keywords: []model.Keyword{
@@ -52,10 +65,12 @@ func main() {
 					queue.MessageID(news.URL),
 				)
 				if err != nil {
-					logger.Error().Err(err).Msg("Failed to publish match")
+					tracing.Error(ctx, err)
+					logger.Error().Err(err).Str("trace_id", tracing.TraceID(ctx)).Msg("Failed to publish match")
 				}
 			}
 			logger.Info().
+				Str("trace_id", tracing.TraceID(ctx)).
 				Bool("match", liked).
 				Int("fulltext-length", len(text)).
 				Int64("keyword-matching-duration-ms", matchingTime.Milliseconds()).

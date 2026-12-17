@@ -1,6 +1,7 @@
 package feed
 
 import (
+	"context"
 	"testing"
 
 	"github.com/SlyMarbo/rss"
@@ -8,7 +9,7 @@ import (
 )
 
 func fetchNoErr(t *testing.T, url string) []string {
-	res, err := FetchFeedAndExtractArticleUrls(url)
+	res, err := FetchFeedAndExtractArticleUrls(context.Background(), url)
 	assert.NoError(t, err)
 	return res
 }
@@ -20,7 +21,7 @@ func TestLocalIT(t *testing.T) {
 }
 
 func TestTechMeme(t *testing.T) {
-	res, err := FetchFeedAndExtractArticleUrls("https://www.techmeme.com/feed.xml")
+	res, err := FetchFeedAndExtractArticleUrls(context.Background(), "https://www.techmeme.com/feed.xml")
 	assert.NoError(t, err)
 	assert.Nil(t, err)
 	assert.True(t, len(res) > 0)
@@ -31,7 +32,7 @@ func TestTechMeme(t *testing.T) {
 }
 
 func TestError(t *testing.T) {
-	_, err := FetchFeedAndExtractArticleUrls("hello world")
+	_, err := FetchFeedAndExtractArticleUrls(context.Background(), "hello world")
 	assert.Error(t, err)
 }
 

@@ -56,6 +56,9 @@ type NatsPublishOpts struct {
 	NatsMessageID        string // Meaningful ID to make use of NATS's deduplication feature
 	PersistDeduplication bool
 	Subject              string
+	// NewTrace starts a new trace for the published message (linked to the
+	// caller's span) instead of continuing the caller's trace. Tracing only.
+	NewTrace bool
 }
 
 var defaultNatsPublishOpts = &NatsPublishOpts{
