@@ -93,38 +93,6 @@ services:
             - POSTGRES_USER=${POSTGRES_USER}
             - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
             - PGSSLMODE=${PGSSLMODE}
-    nats-indexer:
-        image: ghcr.io/heussd/nats-news-analysis/nats-indexer:latest
-        restart: always
-        depends_on:
-            - nats-server
-        deploy:
-            replicas: 1
-        environment:
-            - 'NATS_URL=nats-server:4222'
-            - 'AI_SEARCH_ENDPOINT=${AI_SEARCH_ENDPOINT}'
-            - 'AI_SEARCH_API_KEY=${AI_SEARCH_API_KEY}'
-            - 'AI_SEARCH_API_VERSION=${AI_SEARCH_API_VERSION}'
-    search-mcp-server:
-        image: ghcr.io/heussd/nats-news-analysis/search-mcp-server:latest
-        deploy:
-            replicas: 0
-        ports:
-            - '8000:8000'
-        environment:
-            - 'AI_SEARCH_ENDPOINT=${AI_SEARCH_ENDPOINT}'
-            - 'AI_SEARCH_API_KEY=${AI_SEARCH_API_KEY}'
-            - 'AI_SEARCH_API_VERSION=${AI_SEARCH_API_VERSION}'
-    search-rest-server:
-        image: ghcr.io/heussd/nats-news-analysis/search-rest-server:latest
-        deploy:
-            replicas: 0
-        ports:
-            - "8001:8000"
-        environment:
-            - 'AI_SEARCH_ENDPOINT=${AI_SEARCH_ENDPOINT}'
-            - 'AI_SEARCH_API_KEY=${AI_SEARCH_API_KEY}'
-            - 'AI_SEARCH_API_VERSION=${AI_SEARCH_API_VERSION}'
     loadbalancer:
         image: docker.io/nginx
         restart: always
@@ -137,7 +105,6 @@ services:
             - defuddle
         ports:
             - '8080:80'
-
     like-model-server:
         image: ghcr.io/heussd/like-model-server:latest
         restart: always

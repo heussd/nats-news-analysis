@@ -33,7 +33,7 @@ jobs:
                       python:
                           - 'python/**'
                           - 'compose.yml'
-                          - 'compose.override.yml'
+                          - 'compose.search.yml'
 
     bake:
         needs: changes
@@ -87,7 +87,7 @@ jobs:
                   source: .
                   files: |
                       compose.yml
-                      compose.override.yml
+                      compose.search.yml
                   targets: |
                       nats-indexer
                       search-mcp-server

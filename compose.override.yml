@@ -47,18 +47,3 @@ services:
             context: golang/.
             args:
                 - MAIN=raindrop-integration
-    nats-indexer:
-        build:
-            <<: *build
-            context: python/.
-            target: nats-indexer
-    search-mcp-server:
-        build:
-            <<: *build
-            context: python/.
-            target: search-mcp-server
-    search-rest-server:
-        build:
-            <<: *build
-            context: python/.
-            target: search-rest-server

@@ -1,5 +1,31 @@
+x-build: &build
+    x-bake:
+        platforms:
+            - linux/amd64
+            - linux/arm64
+
 services:
+    nats-indexer:
+        build:
+            <<: *build
+            context: python/.
+            target: nats-indexer
+        image: ghcr.io/heussd/nats-news-analysis/nats-indexer:latest
+        restart: always
+        depends_on:
+            - nats-server
+        deploy:
+            replicas: 1
+        environment:
+            - 'NATS_URL=nats-server:4222'
+            - 'AI_SEARCH_ENDPOINT=${AI_SEARCH_ENDPOINT}'
+            - 'AI_SEARCH_API_KEY=${AI_SEARCH_API_KEY}'
+            - 'AI_SEARCH_API_VERSION=${AI_SEARCH_API_VERSION}'
     search-mcp-server:
+        build:
+            <<: *build
+            context: python/.
+            target: search-mcp-server
         image: ghcr.io/heussd/nats-news-analysis/search-mcp-server:latest
         deploy:
             replicas: 0
@@ -11,6 +37,10 @@ services:
             - 'AI_SEARCH_API_VERSION=${AI_SEARCH_API_VERSION}'
             - 'RAINDROP_RSS_FEED=${RAINDROP_RSS_FEED}'
     search-rest-server:
+        build:
+            <<: *build
+            context: python/.
+            target: search-rest-server
         image: ghcr.io/heussd/nats-news-analysis/search-rest-server:latest
         deploy:
             replicas: 1
