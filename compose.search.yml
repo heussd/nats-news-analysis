@@ -5,22 +5,30 @@ x-build: &build
             - linux/arm64
 
 services:
-    nats-indexer:
+    qdrant:
+        image: docker.io/qdrant/qdrant:latest
+        restart: always
+        ports:
+            - '6333:6333' # 6333 is the REST API and web UI (/dashboard).
+            - '6334:6334' # 6334 is the gRPC API.
+        volumes:
+            - './qdrant-storage/:/qdrant/storage'
+    news-indexer:
         build:
             <<: *build
             context: python/.
-            target: nats-indexer
-        image: ghcr.io/heussd/nats-news-analysis/nats-indexer:latest
+            target: news-indexer
+        image: ghcr.io/heussd/nats-news-analysis/news-indexer:latest
         restart: always
         depends_on:
             - nats-server
+            - qdrant
         deploy:
             replicas: 1
         environment:
             - 'NATS_URL=nats-server:4222'
-            - 'AI_SEARCH_ENDPOINT=${AI_SEARCH_ENDPOINT}'
-            - 'AI_SEARCH_API_KEY=${AI_SEARCH_API_KEY}'
-            - 'AI_SEARCH_API_VERSION=${AI_SEARCH_API_VERSION}'
+            - 'QDRANT_SERVER=http://qdrant:6333'
+            - 'OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318'
     search-mcp-server:
         build:
             <<: *build
@@ -32,9 +40,8 @@ services:
         ports:
             - '8000:8000'
         environment:
-            - 'AI_SEARCH_ENDPOINT=${AI_SEARCH_ENDPOINT}'
-            - 'AI_SEARCH_API_KEY=${AI_SEARCH_API_KEY}'
-            - 'AI_SEARCH_API_VERSION=${AI_SEARCH_API_VERSION}'
+            - 'QDRANT_SERVER=http://qdrant:6333'
+            - 'OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318'
             - 'RAINDROP_RSS_FEED=${RAINDROP_RSS_FEED}'
     search-rest-server:
         build:
@@ -47,6 +54,5 @@ services:
         ports:
             - "8001:8000"
         environment:
-            - 'AI_SEARCH_ENDPOINT=${AI_SEARCH_ENDPOINT}'
-            - 'AI_SEARCH_API_KEY=${AI_SEARCH_API_KEY}'
-            - 'AI_SEARCH_API_VERSION=${AI_SEARCH_API_VERSION}'
+            - 'QDRANT_SERVER=http://qdrant:6333'
+            - 'OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318'

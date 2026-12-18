@@ -1,11 +1,26 @@
 services:
-    feed-feeder: !reset ""
-    article-feeder: !reset ""
-    raindrop-integration: !reset ""
-    watchtower: !reset ""
+    feed-feeder:
+        profiles: [ "disabled" ]
+    article-feeder:
+        profiles: [ "disabled" ]
     news-feeder:
-        environment:
-            - 'FULLTEXTRSS_SERVER=http://fullfeedrss:80'
+        profiles: [ "disabled" ]
+    keyword-matcher:
+        profiles: [ "disabled" ]
+    like-model-matcher:
+        profiles: [ "disabled" ]
+    raindrop-integration:
+        profiles: [ "disabled" ]
+    n-gram-analysis:
+        profiles: [ "disabled" ]
+    like-model-server:
+        profiles: [ "disabled" ]
+    news-indexer:
+        profiles: [ "disabled" ]
+    search-mcp-server:
+        profiles: [ "disabled" ]
+    search-rest-server:
+        profiles: [ "disabled" ]
     devcontainer:
         build:
             context: ./python/
@@ -13,6 +28,7 @@ services:
             target: devcontainer
         environment:
             - NATS_URL=nats-server
+            - QDRANT_SERVER=http://qdrant:6333
         volumes:
             # Mounts the project folder to '/workspace'. While this file is in .devcontainer,
             # mounts are relative to the first file in the list, which is a level up.

@@ -4,7 +4,7 @@
 #
 # Alloy collects logs of all containers (via Docker socket) -> Loki,
 # scrapes NATS (via nats-exporter) + container metrics (cAdvisor) -> Prometheus,
-# and receives OTLP traces from the Go services -> Tempo.
+# and receives OTLP traces from the Go and Python services -> Tempo.
 # Tempo derives a service graph + span metrics and writes them to Prometheus.
 
 x-otel: &otel
@@ -198,7 +198,8 @@ configs:
                 jsonData:
                   derivedFields:
                     - name: TraceID
-                      matcherRegex: '"trace_id":"(\w+)"'
+                      # Go (zerolog) writes "trace_id":"…", Python (python-json-logger) "trace_id": "…".
+                      matcherRegex: '"trace_id": ?"([0-9a-f]{32})"'
                       datasourceUid: tempo
                       url: '$$$${__value.raw}'
               - name: Tempo

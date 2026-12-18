@@ -6,13 +6,49 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "dotenv>=0.9.9",
-    "fastapi>=0.118.0",
-    "fastembed>=0.7.3",
-    "fastmcp>=3.2.0",
-    "nats-py>=2.11.0",
-    "numpyencoder>=0.3.2",
-    "pydantic>=2.12.3",
-    "readabilipy>=0.3.0",
-    "requests>=2.33.0",
-    "uvicorn>=0.37.0",
+    "fastapi>=0.167.0",
+    "fastmcp>=4.2.8",
+    "nats-py>=2.17.0",
+    "opentelemetry-exporter-otlp-proto-http>=1.46.1",
+    "opentelemetry-instrumentation-fastapi>=0.67b1",
+    "opentelemetry-instrumentation-logging>=0.67b1",
+    "opentelemetry-sdk>=1.46.1",
+    "pydantic>=2.14.4",
+    "python-json-logger>=4.2.0",
+    "qdrant-client>=1.20.0",
+    "sentence-transformers[image]>=6.3.0",
+    "torch>=2.15.0",
+    "torchvision",
+    "transformers>=5.27.0",
+    "uvicorn>=0.56.0",
+]
+
+[tool.uv]
+# https://news.ycombinator.com/item?id=47540388
+exclude-newer = "7 days"
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu" },
+]
+torchvision = [
+    { index = "pytorch-cpu" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = [
+    "tests",
+]
+pythonpath = [
+    ".",
 ]

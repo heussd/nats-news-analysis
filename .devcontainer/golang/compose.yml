@@ -11,7 +11,7 @@ services:
     profiles: [ "disabled" ]
   raindrop-integration:
     profiles: [ "disabled" ]
-  nats-indexer:
+  news-indexer:
     profiles: [ "disabled" ]
   search-mcp-server:
     profiles: [ "disabled" ]

@@ -2,6 +2,7 @@
     "name": "Python",
     "dockerComposeFile": [
         "../../compose.yml", // First file determines root
+        "../../compose.search.yml",
         "./compose.yml"
     ],
     "service": "devcontainer",
@@ -14,6 +15,7 @@
                 "dotfiles.installCommand": ".install.sh",
                 "files.eol": "\n",
                 "editor.formatOnSave": true,
+                "python.defaultInterpreterPath": "/workspace/python/.venv/bin/python",
                 "remote.extensionKind": {
                     "ms-azuretools.vscode-docker": "workspace"
                 }
@@ -37,7 +39,8 @@
         }
     },
     "containerEnv": {
-        "NATS_URL": "nats://nats-server:4222"
+        "NATS_URL": "nats://nats-server:4222",
+        "QDRANT_SERVER": "http://qdrant:6333"
     },
     "shutdownAction": "stopCompose"
 }

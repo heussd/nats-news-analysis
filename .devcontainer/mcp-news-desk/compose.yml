@@ -6,7 +6,7 @@ services:
     news-feeder: !reset ""
     nats-server: !reset ""
     keyword-matcher: !reset ""
-    nats-indexer: !reset ""
+    news-indexer: !reset ""
     loadbalancer: !reset ""
     search-mcp-server:
         deploy:

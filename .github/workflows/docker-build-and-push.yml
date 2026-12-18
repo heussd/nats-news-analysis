@@ -89,7 +89,7 @@ jobs:
                       compose.yml
                       compose.search.yml
                   targets: |
-                      nats-indexer
+                      news-indexer
                       search-mcp-server
                       search-rest-server
                   push: true
