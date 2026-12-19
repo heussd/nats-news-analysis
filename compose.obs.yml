@@ -132,7 +132,36 @@ configs:
               targets         = [{"__address__" = "nats-exporter:7777"}]
               scrape_interval = "5s"
               scrape_timeout  = "4s"
-              forward_to      = [prometheus.remote_write.default.receiver]
+              forward_to      = [prometheus.relabel.nats_stage.receiver]
+            }
+
+            // Position of each stream in the processing pipeline, to order dashboards by it.
+            prometheus.relabel "nats_stage" {
+              forward_to = [prometheus.remote_write.default.receiver]
+              rule {
+                source_labels = ["stream_name"]
+                regex         = "feed-urls"
+                target_label  = "stage"
+                replacement   = "1"
+              }
+              rule {
+                source_labels = ["stream_name"]
+                regex         = "article-urls"
+                target_label  = "stage"
+                replacement   = "2"
+              }
+              rule {
+                source_labels = ["stream_name"]
+                regex         = "news"
+                target_label  = "stage"
+                replacement   = "3"
+              }
+              rule {
+                source_labels = ["stream_name"]
+                regex         = "match-urls"
+                target_label  = "stage"
+                replacement   = "4"
+              }
             }
 
             prometheus.scrape "qdrant" {

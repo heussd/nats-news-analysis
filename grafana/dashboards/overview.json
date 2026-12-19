@@ -1,14 +1,14 @@
 {
-  "uid": "news-pipeline",
-  "title": "News Pipeline",
+  "uid": "overview",
+  "title": "Overview",
   "tags": [
-    "nats",
-    "overview"
+    "nats"
   ],
+  "description": "All consumers along the processing pipeline: feed-urls → article-urls → news → match-urls.",
   "timezone": "browser",
   "refresh": "10s",
   "time": {
-    "from": "now-1h",
+    "from": "now-6h",
     "to": "now"
   },
   "schemaVersion": 39,
@@ -18,67 +18,53 @@
     {
       "title": "NATS dashboards",
       "type": "dashboards",
-      "tags": [],
+      "tags": [
+        "nats"
+      ],
       "asDropdown": true
+    },
+    {
+      "title": "Qdrant dashboard",
+      "type": "link",
+      "url": "/d/qdrant_prom_only_divakar",
+      "keepTime": true,
+      "icon": "dashboard"
+    },
+    {
+      "title": "Search UI",
+      "type": "link",
+      "url": "http://news-analysis:8001",
+      "targetBlank": true,
+      "icon": "external link"
+    },
+    {
+      "title": "Qdrant web UI",
+      "type": "link",
+      "url": "http://news-analysis:6333/dashboard",
+      "targetBlank": true,
+      "icon": "external link"
     }
   ],
   "templating": {
     "list": [
       {
-        "name": "service",
-        "label": "Service",
-        "type": "query",
-        "datasource": {
-          "type": "loki",
-          "uid": "loki"
-        },
-        "query": {
-          "label": "service",
-          "stream": "",
-          "type": 1,
-          "refId": "svc"
-        },
-        "definition": "label_values(service)",
+        "name": "stage",
+        "label": "Stage",
+        "type": "custom",
+        "query": "feed-urls,article-urls,news,match-urls",
         "multi": true,
         "includeAll": true,
-        "allValue": ".+",
         "current": {
           "text": "All",
           "value": "$__all"
-        },
-        "refresh": 2,
-        "sort": 1
-      },
-      {
-        "name": "search",
-        "label": "Log search (regex)",
-        "type": "textbox",
-        "query": "",
-        "current": {
-          "text": "",
-          "value": ""
         }
       }
     ]
   },
   "panels": [
     {
-      "type": "row",
-      "title": "Overview",
-      "collapsed": false,
-      "id": 1,
-      "gridPos": {
-        "x": 0,
-        "y": 0,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "type": "stat",
-      "title": "Messages in /s",
-      "description": "",
+      "type": "table",
+      "title": "Consumers",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -89,54 +75,150 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(gnatsd_varz_in_msgs[1m]))",
+          "expr": "label_join(sum by (stage, stream_name, consumer_name) (jetstream_consumer_num_pending{stream_name=~\"$stage\"}), \"queue_consumer\", \"/\", \"stream_name\", \"consumer_name\")",
           "refId": "A",
-          "legendFormat": ""
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_join(sum by (stage, stream_name, consumer_name) (jetstream_consumer_num_ack_pending{stream_name=~\"$stage\"}), \"queue_consumer\", \"/\", \"stream_name\", \"consumer_name\")",
+          "refId": "B",
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_join(sum by (stage, stream_name, consumer_name) (jetstream_consumer_num_redelivered{stream_name=~\"$stage\"}), \"queue_consumer\", \"/\", \"stream_name\", \"consumer_name\")",
+          "refId": "C",
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_join(min by (stage, stream_name, consumer_name) (jetstream_consumer_last_delivery_seconds{stream_name=~\"$stage\"}), \"queue_consumer\", \"/\", \"stream_name\", \"consumer_name\")",
+          "refId": "D",
+          "instant": true,
+          "format": "table"
         }
       ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "decimals": null,
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
               {
-                "color": "green",
-                "value": null
+                "field": "stage"
               }
             ]
           }
         },
-        "overrides": []
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "queue_consumer",
+                "Value #A",
+                "Value #B",
+                "Value #C",
+                "Value #D"
+              ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "queue_consumer": "Consumer",
+              "Value #A": "Pending",
+              "Value #B": "In flight",
+              "Value #C": "Redelivered",
+              "Value #D": "Last delivery"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last delivery"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pending"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 100
+                    },
+                    {
+                      "color": "red",
+                      "value": 1000
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
-        "graphMode": "area",
-        "colorMode": "value",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "value"
+        "showHeader": true,
+        "cellHeight": "sm"
       },
       "id": 2,
       "gridPos": {
         "x": 0,
-        "y": 1,
-        "w": 4,
-        "h": 4
+        "y": 0,
+        "w": 24,
+        "h": 9
       }
     },
     {
-      "type": "stat",
-      "title": "Messages out /s",
-      "description": "",
+      "type": "timeseries",
+      "title": "Qdrant points per collection",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -147,54 +229,62 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(gnatsd_varz_out_msgs[1m]))",
+          "expr": "sum by (id) (collection_points)",
           "refId": "A",
-          "legendFormat": ""
+          "legendFormat": "{{id}}"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "decimals": null,
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          }
+          "decimals": 0
         },
         "overrides": []
       },
-      "options": {
-        "graphMode": "area",
-        "colorMode": "value",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+      "id": 6,
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Backlog (pending)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (stream_name, consumer_name) (jetstream_consumer_num_pending{stream_name=~\"$stage\"})",
+          "refId": "A",
+          "legendFormat": "{{stream_name}}/{{consumer_name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
         },
-        "textMode": "value"
+        "overrides": []
       },
       "id": 3,
       "gridPos": {
-        "x": 4,
-        "y": 1,
-        "w": 4,
-        "h": 4
+        "x": 0,
+        "y": 17,
+        "w": 8,
+        "h": 8
       }
     },
     {
-      "type": "stat",
-      "title": "NATS connections",
-      "description": "",
+      "type": "timeseries",
+      "title": "Throughput (acked msgs/min)",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -205,54 +295,28 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(gnatsd_varz_connections)",
+          "expr": "sum by (stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_consumer_seq{stream_name=~\"$stage\"}[$__rate_interval])) * 60",
           "refId": "A",
-          "legendFormat": ""
+          "legendFormat": "{{stream_name}}/{{consumer_name}}"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "decimals": null,
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          }
+          "unit": "short"
         },
         "overrides": []
-      },
-      "options": {
-        "graphMode": "area",
-        "colorMode": "value",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "value"
       },
       "id": 4,
       "gridPos": {
         "x": 8,
-        "y": 1,
-        "w": 4,
-        "h": 4
+        "y": 17,
+        "w": 8,
+        "h": 8
       }
     },
     {
-      "type": "stat",
-      "title": "Stored messages",
-      "description": "",
+      "type": "timeseries",
+      "title": "In flight (ack pending)",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -263,742 +327,24 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(jetstream_stream_total_messages)",
+          "expr": "sum by (stream_name, consumer_name) (jetstream_consumer_num_ack_pending{stream_name=~\"$stage\"})",
           "refId": "A",
-          "legendFormat": ""
+          "legendFormat": "{{stream_name}}/{{consumer_name}}"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "decimals": null,
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          }
+          "decimals": 0
         },
         "overrides": []
-      },
-      "options": {
-        "graphMode": "area",
-        "colorMode": "value",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "value"
       },
       "id": 5,
       "gridPos": {
-        "x": 12,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      }
-    },
-    {
-      "type": "stat",
-      "title": "Consumer backlog",
-      "description": "Messages waiting to be consumed across all JetStream consumers",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(jetstream_consumer_num_pending)",
-          "refId": "A",
-          "legendFormat": ""
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "decimals": null,
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 1000
-              },
-              {
-                "color": "red",
-                "value": 10000
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "graphMode": "area",
-        "colorMode": "background",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "value"
-      },
-      "id": 6,
-      "gridPos": {
         "x": 16,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      }
-    },
-    {
-      "type": "stat",
-      "title": "Log errors (range)",
-      "description": "Log lines matching error|panic|fatal in the selected time range",
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
-          "expr": "sum(count_over_time({service=~\"$service\"} |~ \"(?i)(error|panic|fatal)\" [$__range]))",
-          "refId": "A",
-          "legendFormat": "",
-          "queryType": "instant"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "decimals": null,
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 1
-              },
-              {
-                "color": "red",
-                "value": 50
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "graphMode": "area",
-        "colorMode": "background",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "value"
-      },
-      "id": 7,
-      "gridPos": {
-        "x": 20,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      }
-    },
-    {
-      "type": "row",
-      "title": "NATS",
-      "collapsed": false,
-      "id": 8,
-      "gridPos": {
-        "x": 0,
-        "y": 5,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "type": "timeseries",
-      "title": "Throughput (msgs/s)",
-      "description": "",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(rate(gnatsd_varz_in_msgs[1m]))",
-          "refId": "A",
-          "legendFormat": "in"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(rate(gnatsd_varz_out_msgs[1m]))",
-          "refId": "B",
-          "legendFormat": "out"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 15,
-            "lineWidth": 1,
-            "gradientMode": "opacity",
-            "showPoints": "never",
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            }
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": [
-            "mean",
-            "max"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "id": 9,
-      "gridPos": {
-        "x": 0,
-        "y": 6,
-        "w": 12,
+        "y": 17,
+        "w": 8,
         "h": 8
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Consumer backlog",
-      "description": "Pending messages per consumer: growing lines mean a stage can't keep up",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (stream_name, consumer_name) (jetstream_consumer_num_pending)",
-          "refId": "A",
-          "legendFormat": "{{stream_name}} / {{consumer_name}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 15,
-            "lineWidth": 1,
-            "gradientMode": "opacity",
-            "showPoints": "never",
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            }
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": [
-            "mean",
-            "max"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "id": 10,
-      "gridPos": {
-        "x": 12,
-        "y": 6,
-        "w": 12,
-        "h": 8
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Stream size (messages)",
-      "description": "",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (stream_name) (jetstream_stream_total_messages)",
-          "refId": "A",
-          "legendFormat": "{{stream_name}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 15,
-            "lineWidth": 1,
-            "gradientMode": "opacity",
-            "showPoints": "never",
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            }
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": [
-            "mean",
-            "max"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "id": 11,
-      "gridPos": {
-        "x": 0,
-        "y": 14,
-        "w": 12,
-        "h": 7
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Ack pending",
-      "description": "Delivered but not yet acknowledged messages (in-flight work)",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (stream_name, consumer_name) (jetstream_consumer_num_ack_pending)",
-          "refId": "A",
-          "legendFormat": "{{stream_name}} / {{consumer_name}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 15,
-            "lineWidth": 1,
-            "gradientMode": "opacity",
-            "showPoints": "never",
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            }
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": [
-            "mean",
-            "max"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "id": 12,
-      "gridPos": {
-        "x": 12,
-        "y": 14,
-        "w": 12,
-        "h": 7
-      }
-    },
-    {
-      "type": "row",
-      "title": "Containers",
-      "collapsed": false,
-      "id": 13,
-      "gridPos": {
-        "x": 0,
-        "y": 21,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "type": "timeseries",
-      "title": "CPU (cores)",
-      "description": "",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (container_label_com_docker_compose_service) (rate(container_cpu_usage_seconds_total{container_label_com_docker_compose_service=~\"$service\"}[1m]))",
-          "refId": "A",
-          "legendFormat": "{{container_label_com_docker_compose_service}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 15,
-            "lineWidth": 1,
-            "gradientMode": "opacity",
-            "showPoints": "never",
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            }
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": [
-            "mean",
-            "max"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "id": 14,
-      "gridPos": {
-        "x": 0,
-        "y": 22,
-        "w": 12,
-        "h": 8
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Memory (working set)",
-      "description": "",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (container_label_com_docker_compose_service) (container_memory_working_set_bytes{container_label_com_docker_compose_service=~\"$service\"})",
-          "refId": "A",
-          "legendFormat": "{{container_label_com_docker_compose_service}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes",
-          "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 15,
-            "lineWidth": 1,
-            "gradientMode": "opacity",
-            "showPoints": "never",
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            }
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": [
-            "mean",
-            "max"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "id": 15,
-      "gridPos": {
-        "x": 12,
-        "y": 22,
-        "w": 12,
-        "h": 8
-      }
-    },
-    {
-      "type": "row",
-      "title": "Logs",
-      "collapsed": false,
-      "id": 16,
-      "gridPos": {
-        "x": 0,
-        "y": 30,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "type": "timeseries",
-      "title": "Log volume by service",
-      "description": "",
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
-          "expr": "sum by (service) (count_over_time({service=~\"$service\"} |~ \"$search\" [$__auto]))",
-          "refId": "A",
-          "legendFormat": "{{service}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "drawStyle": "bars",
-            "fillOpacity": 60,
-            "lineWidth": 1,
-            "gradientMode": "opacity",
-            "showPoints": "never",
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            }
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": [
-            "mean",
-            "max"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "id": 17,
-      "gridPos": {
-        "x": 0,
-        "y": 31,
-        "w": 12,
-        "h": 7
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Errors by service",
-      "description": "",
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
-          "expr": "sum by (service) (count_over_time({service=~\"$service\"} |~ \"(?i)(error|panic|fatal)\" [$__auto]))",
-          "refId": "A",
-          "legendFormat": "{{service}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "drawStyle": "bars",
-            "fillOpacity": 60,
-            "lineWidth": 1,
-            "gradientMode": "opacity",
-            "showPoints": "never",
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            }
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": [
-            "mean",
-            "max"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "id": 18,
-      "gridPos": {
-        "x": 12,
-        "y": 31,
-        "w": 12,
-        "h": 7
-      }
-    },
-    {
-      "type": "logs",
-      "title": "Logs",
-      "id": 19,
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 38,
-        "w": 24,
-        "h": 14
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
-          "refId": "A",
-          "expr": "{service=~\"$service\"} |~ \"$search\""
-        }
-      ],
-      "options": {
-        "showTime": true,
-        "wrapLogMessage": true,
-        "sortOrder": "Descending",
-        "enableLogDetails": true,
-        "dedupStrategy": "none",
-        "prettifyLogMessage": false
       }
     }
   ]
