@@ -61,11 +61,11 @@ Statt die Anwendung mit einer Single-Core-Schlagwortsuche zu blockieren oder ein
 
 ### Hochskalierte keyword-matcher-Container
 
-![](containers.png)
+![](docs/containers.png)
 
 ### Ein Core pro Schlagwortsuche
 
-![](cpu-cores.png)
+![](docs/cpu-cores.png)
 
 ## N-Gramm-Analyse
 
@@ -75,7 +75,7 @@ Englischsprachige Artikel werden in 1- bis 4-Gramme zerlegt (Stoppwörter entfer
 
 Ein typischer Prometheus-Loki-Grafana-Stack überwacht Anwendungsmetriken und Statistiken.
 
-![](dashboard.png)
+![](docs/dashboard.png)
 
 NATS-Server-Statistiken werden über den [Prometheus NATS Exporter](https://github.com/nats-io/prometheus-nats-exporter) für Prometheus verfügbar gemacht.
 

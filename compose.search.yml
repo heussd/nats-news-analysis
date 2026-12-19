@@ -12,7 +12,7 @@ services:
             - '6333:6333' # 6333 is the REST API and web UI (/dashboard).
             - '6334:6334' # 6334 is the gRPC API.
         volumes:
-            - './qdrant-storage/:/qdrant/storage'
+            - './_storage/qdrant/:/qdrant/storage'
     news-indexer:
         build:
             <<: *build
@@ -36,7 +36,7 @@ services:
             target: search-mcp-server
         image: ghcr.io/heussd/nats-news-analysis/search-mcp-server:latest
         deploy:
-            replicas: 0
+            replicas: 1
         ports:
             - '8000:8000'
         environment:

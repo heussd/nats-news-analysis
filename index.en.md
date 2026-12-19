@@ -61,11 +61,11 @@ Instead of blocking the application with a single core keyword matching operatio
 
 ### Keyword matching containers, scaled up
 
-![](containers.png)
+![](docs/containers.png)
 
 ### One core per keyword matching
 
-![](cpu-cores.png)
+![](docs/cpu-cores.png)
 
 ## N-gram analysis
 
@@ -75,7 +75,7 @@ English news articles are broken down into 1- to 4-grams (stopwords removed) and
 
 A typical Prometheus-Loki-Grafana stack is used to monitor application metrics and statistics.
 
-![](dashboard.png)
+![](docs/dashboard.png)
 
 NATS server stats are made available to Prometheus via [Prometheus NATS Exporter](https://github.com/nats-io/prometheus-nats-exporter).
 

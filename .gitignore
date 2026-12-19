@@ -1,6 +1,6 @@
 keywords.txt
 urls.txt
-nats-persistence
+_storage/
 
 .$architecture.drawio.bkp
 .$architecture.drawio.dtmp
@@ -15,4 +15,3 @@ __debug_*
 compose.guests.yml
 settings.json
 .DS_Store
-_qdrant-storage/

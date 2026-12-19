@@ -3,7 +3,7 @@
 # Grafana: http://localhost:3000  |  Alloy UI: http://localhost:12345
 #
 # Alloy collects logs of all containers (via Docker socket) -> Loki,
-# scrapes NATS (via nats-exporter) + container metrics (cAdvisor) -> Prometheus,
+# scrapes NATS (via nats-exporter), Qdrant (/metrics) + container metrics (cAdvisor) -> Prometheus,
 # and receives OTLP traces from the Go and Python services -> Tempo.
 # Tempo derives a service graph + span metrics and writes them to Prometheus.
 
@@ -67,6 +67,8 @@ services:
             - --storage.tsdb.path=/prometheus
             - --web.enable-remote-write-receiver
             - --enable-feature=exemplar-storage
+        volumes:
+            - prometheus-data:/prometheus
 
     nats-exporter:
         image: natsio/prometheus-nats-exporter:latest
@@ -130,6 +132,13 @@ configs:
               targets         = [{"__address__" = "nats-exporter:7777"}]
               scrape_interval = "5s"
               scrape_timeout  = "4s"
+              forward_to      = [prometheus.remote_write.default.receiver]
+            }
+
+            prometheus.scrape "qdrant" {
+              job_name        = "qdrant"
+              targets         = [{"__address__" = "qdrant:6333"}]
+              scrape_interval = "10s"
               forward_to      = [prometheus.remote_write.default.receiver]
             }
 
@@ -275,6 +284,9 @@ configs:
                 metrics_generator:
                   processors: [service-graphs, span-metrics, local-blocks]
 
+# Telemetry is disposable, so it uses Docker-managed named volumes (no host
+# permission issues for the non-root images). App data worth backing up lives in ./_storage/.
 volumes:
     loki-data:
     tempo-data:
+    prometheus-data:
