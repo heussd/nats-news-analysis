@@ -22,7 +22,7 @@ services:
     n-gram-analysis: *otel
 
     alloy:
-        image: grafana/alloy:v1.10.0
+        image: grafana/alloy:v1.23.0
         restart: always
         command: run --server.http.listen-addr=0.0.0.0:12345 /etc/alloy/config.alloy
         configs:
@@ -34,6 +34,8 @@ services:
             - /:/rootfs:ro
             - /sys:/sys:ro
             - /var/lib/docker/:/var/lib/docker:ro
+            # Docker 29 stores images in containerd; cAdvisor resolves container layers through it
+            - /run/containerd/containerd.sock:/run/containerd/containerd.sock:ro
         privileged: true
         ports:
             - '12345:12345'

@@ -108,3 +108,5 @@ services:
     like-model-server:
         image: ghcr.io/heussd/like-model-server:latest
         restart: always
+        deploy:
+            replicas: 1

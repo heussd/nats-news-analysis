@@ -27,7 +27,7 @@ The outcomes of this system are:
 
 ## Involved services
 
-All services are orchestrated and scaled with `compose.yml`.
+All services are orchestrated and scaled with `compose.yml`. The `autoscaler` service ([autoscaler/autoscale.sh](autoscaler/autoscale.sh)) scales news-feeder + defuddle, keyword-matcher, like-model-matcher + like-model-server and news-indexer every 30s between 0 and 4 instances (like-model-server: 1), one instance per 30 messages in the backlog of their NATS consumer.
 
 ### Custom services
 

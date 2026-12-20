@@ -218,6 +218,40 @@
     },
     {
       "type": "timeseries",
+      "title": "match-urls total messages (ever)",
+      "description": "Last sequence number of stream 'match-urls': counts every message ever published, unaffected by retention.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(jetstream_stream_last_seq{stream_name=\"match-urls\"})",
+          "refId": "A",
+          "legendFormat": "match-urls"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "id": 7,
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
       "title": "Qdrant points per collection",
       "datasource": {
         "type": "prometheus",
@@ -236,7 +270,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "none",
           "decimals": 0
         },
         "overrides": []
@@ -244,9 +278,154 @@
       "id": 6,
       "gridPos": {
         "x": 0,
-        "y": 9,
+        "y": 17,
         "w": 24,
         "h": 8
+      }
+    },
+    {
+      "type": "table",
+      "title": "Containers",
+      "description": "Containers per compose service (cAdvisor) that were seen in the last 60s. Services that ran within the time range but have no container now show 0 instances.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count by (container_label_com_docker_compose_service) (container_last_seen{container_label_com_docker_compose_service!=\"\"} > time() - 60) or 0 * group by (container_label_com_docker_compose_service) (last_over_time(container_last_seen{container_label_com_docker_compose_service!=\"\"}[$__range]))",
+          "refId": "A",
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "time() - min by (container_label_com_docker_compose_service) (container_start_time_seconds and on (id) (container_last_seen{container_label_com_docker_compose_service!=\"\"} > time() - 60))",
+          "refId": "B",
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (container_label_com_docker_compose_service) (rate(container_cpu_usage_seconds_total[1m]) and on (id) (container_last_seen{container_label_com_docker_compose_service!=\"\"} > time() - 60))",
+          "refId": "C",
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (container_label_com_docker_compose_service) (container_memory_working_set_bytes and on (id) (container_last_seen{container_label_com_docker_compose_service!=\"\"} > time() - 60))",
+          "refId": "D",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "container_label_com_docker_compose_service"
+              }
+            ]
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "container_label_com_docker_compose_service",
+                "Value #A",
+                "Value #B",
+                "Value #C",
+                "Value #D"
+              ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "container_label_com_docker_compose_service": "Service",
+              "Value #A": "Instances",
+              "Value #B": "Uptime",
+              "Value #C": "CPU",
+              "Value #D": "Memory"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Uptime"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPU"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Memory"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "id": 8,
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 24,
+        "h": 9
       }
     },
     {
@@ -277,7 +456,7 @@
       "id": 3,
       "gridPos": {
         "x": 0,
-        "y": 17,
+        "y": 25,
         "w": 8,
         "h": 8
       }
@@ -309,7 +488,7 @@
       "id": 4,
       "gridPos": {
         "x": 8,
-        "y": 17,
+        "y": 25,
         "w": 8,
         "h": 8
       }
@@ -342,7 +521,7 @@
       "id": 5,
       "gridPos": {
         "x": 16,
-        "y": 17,
+        "y": 25,
         "w": 8,
         "h": 8
       }

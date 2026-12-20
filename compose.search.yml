@@ -35,8 +35,9 @@ services:
             context: python/.
             target: search-mcp-server
         image: ghcr.io/heussd/nats-news-analysis/search-mcp-server:latest
+        restart: always
         deploy:
-            replicas: 1
+            replicas: 0
         ports:
             - '8000:8000'
         environment:
@@ -49,6 +50,7 @@ services:
             context: python/.
             target: search-rest-server
         image: ghcr.io/heussd/nats-news-analysis/search-rest-server:latest
+        restart: always
         deploy:
             replicas: 1
         ports:

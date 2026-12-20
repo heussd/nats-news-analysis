@@ -1,0 +1,3692 @@
+{
+  "uid": "news-digestion",
+  "title": "News Digestion",
+  "description": "How news flows from feeds to bookmarks: feed-urls → article-urls → news → match-urls.",
+  "tags": [
+    "nats",
+    "pipeline"
+  ],
+  "timezone": "browser",
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "schemaVersion": 39,
+  "editable": true,
+  "graphTooltip": 1,
+  "liveNow": false,
+  "links": [
+    {
+      "title": "NATS dashboards",
+      "type": "dashboards",
+      "tags": [
+        "nats"
+      ],
+      "asDropdown": true
+    },
+    {
+      "title": "Tracing",
+      "type": "link",
+      "url": "/d/tracing",
+      "keepTime": true,
+      "icon": "dashboard"
+    }
+  ],
+  "annotations": {
+    "list": [
+      {
+        "name": "Annotations & Alerts",
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "type": "dashboard"
+      },
+      {
+        "name": "Panics",
+        "datasource": {
+          "type": "loki",
+          "uid": "loki"
+        },
+        "enable": true,
+        "iconColor": "red",
+        "expr": "{service=~\"feed-feeder|article-feeder|news-feeder|keyword-matcher|like-model-matcher|news-indexer|raindrop-integration\"} |~ \"(?i)(panic|fatal)\"",
+        "titleFormat": "{{service}}",
+        "tagKeys": "service",
+        "textFormat": ""
+      }
+    ]
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "latency_service",
+        "label": "Latency of",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": {
+          "query": "label_values(traces_spanmetrics_latency_bucket, service)",
+          "refId": "svc"
+        },
+        "definition": "label_values(traces_spanmetrics_latency_bucket, service)",
+        "regex": "/^(feed-feeder|article-feeder|news-feeder|keyword-matcher|like-model-matcher|news-indexer|raindrop-integration)$/",
+        "refresh": 2,
+        "sort": 1,
+        "current": {
+          "text": "news-feeder",
+          "value": "news-feeder"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "row",
+      "title": "Live",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [],
+      "id": 1
+    },
+    {
+      "type": "stat",
+      "title": "Feeds polled",
+      "description": "RSS/Atom feeds fetched by article-feeder.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "interval": "5m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"article-feeder\",span_name=\"process feed-urls\"}[$__interval]))",
+          "legendFormat": "Feeds polled"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "sum"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 4,
+        "h": 5
+      },
+      "id": 2
+    },
+    {
+      "type": "stat",
+      "title": "Articles discovered",
+      "description": "New article URLs found in feeds.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "interval": "5m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"article-feeder\",span_name=\"publish article-urls\"}[$__interval]))",
+          "legendFormat": "Articles discovered"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "sum"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 1,
+        "w": 4,
+        "h": 5
+      },
+      "id": 3
+    },
+    {
+      "type": "stat",
+      "title": "News digested",
+      "description": "Articles turned into full-text news.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "interval": "5m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"news-feeder\",span_name=~\"publish news.*\"}[$__interval]))",
+          "legendFormat": "News digested"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "sum"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 4,
+        "h": 5
+      },
+      "id": 4
+    },
+    {
+      "type": "stat",
+      "title": "Matches",
+      "description": "News matched by keywords or the like model.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "interval": "5m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{span_name=\"publish match-urls\"}[$__interval]))",
+          "legendFormat": "Matches"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "sum"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 4,
+        "h": 5
+      },
+      "id": 5
+    },
+    {
+      "type": "stat",
+      "title": "Indexed vectors",
+      "description": "Points in the Qdrant news collection.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "interval": "5m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum(collection_points{id=\"news\"})",
+          "legendFormat": "Indexed vectors"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 4,
+        "h": 5
+      },
+      "id": 6
+    },
+    {
+      "type": "stat",
+      "title": "Failed messages",
+      "description": "Consumed messages whose processing failed.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "interval": "5m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{span_kind=\"SPAN_KIND_CONSUMER\",status_code=\"STATUS_CODE_ERROR\"}[$__interval]))",
+          "legendFormat": "Failed messages"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "sum"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 5
+      },
+      "id": 7
+    },
+    {
+      "type": "canvas",
+      "title": "Digestion flow",
+      "description": "Live map of the pipeline. Counts cover the selected time range. Card borders turn orange/red with the error ratio of the service, queues and their outgoing arrows with the backlog, server LEDs blink with requests per minute.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"feed-feeder\",span_name=\"publish feed-urls\"}[$__range]))",
+          "legendFormat": "feeds_published",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"article-feeder\",span_name=\"process feed-urls\"}[$__range]))",
+          "legendFormat": "feeds_polled",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "C",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"article-feeder\",span_name=\"publish article-urls\"}[$__range]))",
+          "legendFormat": "articles",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "D",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"news-feeder\",span_name=~\"publish news.*\"}[$__range]))",
+          "legendFormat": "news",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "E",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"keyword-matcher\",span_kind=\"SPAN_KIND_CONSUMER\"}[$__range]))",
+          "legendFormat": "keyword_checked",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "F",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"like-model-matcher\",span_kind=\"SPAN_KIND_CONSUMER\"}[$__range]))",
+          "legendFormat": "like_scored",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "G",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"news-indexer\",span_kind=\"SPAN_KIND_CONSUMER\"}[$__range]))",
+          "legendFormat": "indexed",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "H",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{span_name=\"publish match-urls\"}[$__range]))",
+          "legendFormat": "matches",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "I",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"raindrop-integration\",span_name=\"POST raindrop\",status_code!=\"STATUS_CODE_ERROR\"}[$__range]))",
+          "legendFormat": "bookmarked",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "J",
+          "expr": "sum(collection_points{id=\"news\"})",
+          "legendFormat": "qdrant_points",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "K",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"article-feeder\",span_name=\"GET rss-feed\",status_code=\"STATUS_CODE_ERROR\"}[$__range])) / clamp_min(sum(increase(traces_spanmetrics_calls_total{service=\"article-feeder\",span_name=\"GET rss-feed\"}[$__range])), 1)",
+          "legendFormat": "rss_fail",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "L",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(traces_spanmetrics_latency_bucket{service=\"news-feeder\",span_name=\"POST defuddle\"}[$__range])))",
+          "legendFormat": "defuddle_p95",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "M",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(traces_spanmetrics_latency_bucket{service=\"like-model-matcher\",span_name=\"POST like-model\"}[$__range])))",
+          "legendFormat": "like_p95",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "N",
+          "expr": "(sum by (service) (increase(traces_spanmetrics_calls_total{span_kind=\"SPAN_KIND_CONSUMER\",status_code=\"STATUS_CODE_ERROR\"}[$__range])) or 0 * sum by (service) (increase(traces_spanmetrics_calls_total{span_kind=\"SPAN_KIND_CONSUMER\"}[$__range]))) / clamp_min(sum by (service) (increase(traces_spanmetrics_calls_total{span_kind=\"SPAN_KIND_CONSUMER\"}[$__range])), 1)",
+          "legendFormat": "err {{service}}",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "O",
+          "expr": "sum by (stream_name) (jetstream_consumer_num_pending)",
+          "legendFormat": "backlog {{stream_name}}",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "P",
+          "expr": "sum by (service) (rate(traces_spanmetrics_calls_total{span_kind=\"SPAN_KIND_CLIENT\"}[5m])) * 60",
+          "legendFormat": "blink {{service}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "feeds_published"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: feeds"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "feeds_polled"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: feeds polled"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "articles"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: articles"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "news"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: news"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "keyword_checked"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: checked"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "like_scored"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: scored"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "indexed"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: indexed"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "matches"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: matches"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "bookmarked"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: bookmarked"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "qdrant_points"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: vectors"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^err .*"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0.05
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.2
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^backlog .*"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: queued"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 100
+                    },
+                    {
+                      "color": "red",
+                      "value": 1000
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "rss_fail"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0.05
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.2
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*_p95$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 5
+                    },
+                    {
+                      "color": "red",
+                      "value": 20
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "inlineEditing": false,
+        "showAdvancedTypes": true,
+        "panZoom": false,
+        "infinitePan": false,
+        "root": {
+          "type": "frame",
+          "name": "Pipeline",
+          "elements": [
+            {
+              "type": "rectangle",
+              "name": "feed-feeder",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "size": 10,
+                "align": "center",
+                "valign": "middle"
+              },
+              "border": {
+                "width": 1,
+                "radius": 2,
+                "color": {
+                  "field": "err feed-feeder",
+                  "fixed": "text"
+                }
+              },
+              "connections": [
+                {
+                  "source": {
+                    "x": 1,
+                    "y": 0
+                  },
+                  "target": {
+                    "x": -1,
+                    "y": 0
+                  },
+                  "targetName": "feed-urls",
+                  "path": "straight",
+                  "color": {
+                    "fixed": "text"
+                  },
+                  "size": {
+                    "fixed": 2,
+                    "min": 1,
+                    "max": 10
+                  },
+                  "direction": "forward",
+                  "lineStyle": {
+                    "style": "dashed",
+                    "animate": true
+                  },
+                  "vertices": []
+                }
+              ],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 0.5,
+                "top": 40,
+                "right": 89.5,
+                "bottom": 38,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "text",
+              "name": "feed-feeder title",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "Feed feeder"
+                },
+                "size": 11,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 0.5,
+                "top": 42,
+                "right": 89.5,
+                "bottom": 53,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "feed-feeder value",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "feeds_published",
+                  "fixed": ""
+                },
+                "size": 22,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 0.5,
+                "top": 48,
+                "right": 89.5,
+                "bottom": 40,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "ellipse",
+              "name": "feed-urls",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "backlog feed-urls",
+                  "fixed": ""
+                },
+                "size": 12,
+                "align": "center",
+                "valign": "middle"
+              },
+              "border": {
+                "width": 1,
+                "color": {
+                  "field": "backlog feed-urls",
+                  "fixed": "text"
+                }
+              },
+              "connections": [
+                {
+                  "source": {
+                    "x": 1,
+                    "y": 0
+                  },
+                  "target": {
+                    "x": -1,
+                    "y": 0
+                  },
+                  "targetName": "article-feeder",
+                  "path": "straight",
+                  "color": {
+                    "field": "backlog feed-urls",
+                    "fixed": "text"
+                  },
+                  "size": {
+                    "fixed": 2,
+                    "min": 1,
+                    "max": 10
+                  },
+                  "direction": "forward",
+                  "lineStyle": {
+                    "style": "dashed",
+                    "animate": true
+                  },
+                  "vertices": []
+                }
+              ],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 12.5,
+                "top": 43,
+                "right": 80.0,
+                "bottom": 41,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "text",
+              "name": "feed-urls label",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "feed-urls"
+                },
+                "size": 11,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 11.5,
+                "top": 60,
+                "right": 79.0,
+                "bottom": 35,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "article-feeder",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "size": 10,
+                "align": "center",
+                "valign": "middle"
+              },
+              "border": {
+                "width": 1,
+                "radius": 2,
+                "color": {
+                  "field": "err article-feeder",
+                  "fixed": "text"
+                }
+              },
+              "connections": [
+                {
+                  "source": {
+                    "x": 1,
+                    "y": 0
+                  },
+                  "target": {
+                    "x": -1,
+                    "y": 0
+                  },
+                  "targetName": "article-urls",
+                  "path": "straight",
+                  "color": {
+                    "fixed": "text"
+                  },
+                  "size": {
+                    "fixed": 2,
+                    "min": 1,
+                    "max": 10
+                  },
+                  "direction": "forward",
+                  "lineStyle": {
+                    "style": "dashed",
+                    "animate": true
+                  },
+                  "vertices": []
+                },
+                {
+                  "source": {
+                    "x": 0,
+                    "y": 1
+                  },
+                  "target": {
+                    "x": 0,
+                    "y": -1
+                  },
+                  "targetName": "rss-feed",
+                  "path": "straight",
+                  "color": {
+                    "field": "rss_fail",
+                    "fixed": "text"
+                  },
+                  "size": {
+                    "fixed": 2,
+                    "min": 1,
+                    "max": 10
+                  },
+                  "direction": "both",
+                  "lineStyle": {
+                    "style": "dashed",
+                    "animate": true
+                  },
+                  "vertices": []
+                }
+              ],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 22,
+                "top": 40,
+                "right": 68,
+                "bottom": 38,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "text",
+              "name": "article-feeder title",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "Article feeder"
+                },
+                "size": 11,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 22,
+                "top": 42,
+                "right": 68,
+                "bottom": 53,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "article-feeder value",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "articles",
+                  "fixed": ""
+                },
+                "size": 22,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 22,
+                "top": 48,
+                "right": 68,
+                "bottom": 40,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "cloud",
+              "name": "rss-feed",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "RSS"
+                },
+                "size": 11,
+                "align": "center",
+                "valign": "middle"
+              },
+              "border": {
+                "width": 1,
+                "color": {
+                  "field": "rss_fail",
+                  "fixed": "text"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 22,
+                "top": 6,
+                "right": 68,
+                "bottom": 76,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "text",
+              "name": "rss caption",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "Fetch failures"
+                },
+                "size": 11,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 32.5,
+                "top": 8,
+                "right": 57.5,
+                "bottom": 87,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "rss caption value",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "rss_fail",
+                  "fixed": ""
+                },
+                "size": 18,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 32.5,
+                "top": 14,
+                "right": 57.5,
+                "bottom": 78,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "ellipse",
+              "name": "article-urls",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "backlog article-urls",
+                  "fixed": ""
+                },
+                "size": 12,
+                "align": "center",
+                "valign": "middle"
+              },
+              "border": {
+                "width": 1,
+                "color": {
+                  "field": "backlog article-urls",
+                  "fixed": "text"
+                }
+              },
+              "connections": [
+                {
+                  "source": {
+                    "x": 1,
+                    "y": 0
+                  },
+                  "target": {
+                    "x": -1,
+                    "y": 0
+                  },
+                  "targetName": "news-feeder",
+                  "path": "straight",
+                  "color": {
+                    "field": "backlog article-urls",
+                    "fixed": "text"
+                  },
+                  "size": {
+                    "fixed": 2,
+                    "min": 1,
+                    "max": 10
+                  },
+                  "direction": "forward",
+                  "lineStyle": {
+                    "style": "dashed",
+                    "animate": true
+                  },
+                  "vertices": []
+                }
+              ],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 34,
+                "top": 43,
+                "right": 58.5,
+                "bottom": 41,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "text",
+              "name": "article-urls label",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "article-urls"
+                },
+                "size": 11,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 33,
+                "top": 60,
+                "right": 57.5,
+                "bottom": 35,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "news-feeder",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "size": 10,
+                "align": "center",
+                "valign": "middle"
+              },
+              "border": {
+                "width": 1,
+                "radius": 2,
+                "color": {
+                  "field": "err news-feeder",
+                  "fixed": "text"
+                }
+              },
+              "connections": [
+                {
+                  "source": {
+                    "x": 1,
+                    "y": 0
+                  },
+                  "target": {
+                    "x": -1,
+                    "y": 0
+                  },
+                  "targetName": "news",
+                  "path": "straight",
+                  "color": {
+                    "fixed": "text"
+                  },
+                  "size": {
+                    "fixed": 2,
+                    "min": 1,
+                    "max": 10
+                  },
+                  "direction": "forward",
+                  "lineStyle": {
+                    "style": "dashed",
+                    "animate": true
+                  },
+                  "vertices": []
+                },
+                {
+                  "source": {
+                    "x": 0,
+                    "y": 1
+                  },
+                  "target": {
+                    "x": 0,
+                    "y": -1
+                  },
+                  "targetName": "defuddle",
+                  "path": "straight",
+                  "color": {
+                    "field": "defuddle_p95",
+                    "fixed": "text"
+                  },
+                  "size": {
+                    "fixed": 2,
+                    "min": 1,
+                    "max": 10
+                  },
+                  "direction": "both",
+                  "lineStyle": {
+                    "style": "dashed",
+                    "animate": true
+                  },
+                  "vertices": []
+                }
+              ],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 43.5,
+                "top": 40,
+                "right": 46.5,
+                "bottom": 38,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "text",
+              "name": "news-feeder title",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "News feeder"
+                },
+                "size": 11,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 43.5,
+                "top": 42,
+                "right": 46.5,
+                "bottom": 53,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "news-feeder value",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "news",
+                  "fixed": ""
+                },
+                "size": 22,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 43.5,
+                "top": 48,
+                "right": 46.5,
+                "bottom": 40,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "server",
+              "name": "defuddle",
+              "config": {
+                "type": "Stack",
+                "blinkRate": {
+                  "field": "blink news-feeder",
+                  "fixed": 0,
+                  "min": 0,
+                  "max": 4,
+                  "mode": "clamped"
+                },
+                "bulbColor": {
+                  "fixed": "green"
+                },
+                "statusColor": {
+                  "fixed": "#8a8a8a"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 46,
+                "top": 6,
+                "right": 49,
+                "bottom": 77,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "text",
+              "name": "defuddle caption",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "Defuddle p95"
+                },
+                "size": 11,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 52,
+                "top": 8,
+                "right": 38,
+                "bottom": 87,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "defuddle caption value",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "defuddle_p95",
+                  "fixed": ""
+                },
+                "size": 18,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 52,
+                "top": 14,
+                "right": 38,
+                "bottom": 78,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "ellipse",
+              "name": "news",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "backlog news",
+                  "fixed": ""
+                },
+                "size": 12,
+                "align": "center",
+                "valign": "middle"
+              },
+              "border": {
+                "width": 1,
+                "color": {
+                  "field": "backlog news",
+                  "fixed": "text"
+                }
+              },
+              "connections": [
+                {
+                  "source": {
+                    "x": 1,
+                    "y": 0
+                  },
+                  "target": {
+                    "x": -1,
+                    "y": 0
+                  },
+                  "targetName": "keyword-matcher",
+                  "path": "straight",
+                  "color": {
+                    "field": "backlog news",
+                    "fixed": "text"
+                  },
+                  "size": {
+                    "fixed": 2,
+                    "min": 1,
+                    "max": 10
+                  },
+                  "direction": "forward",
+                  "lineStyle": {
+                    "style": "dashed",
+                    "animate": true
+                  },
+                  "vertices": []
+                },
+                {
+                  "source": {
+                    "x": 1,
+                    "y": 0
+                  },
+                  "target": {
+                    "x": -1,
+                    "y": 0
+                  },
+                  "targetName": "like-model-matcher",
+                  "path": "straight",
+                  "color": {
+                    "field": "backlog news",
+                    "fixed": "text"
+                  },
+                  "size": {
+                    "fixed": 2,
+                    "min": 1,
+                    "max": 10
+                  },
+                  "direction": "forward",
+                  "lineStyle": {
+                    "style": "dashed",
+                    "animate": true
+                  },
+                  "vertices": []
+                },
+                {
+                  "source": {
+                    "x": 1,
+                    "y": 0
+                  },
+                  "target": {
+                    "x": -1,
+                    "y": 0
+                  },
+                  "targetName": "news-indexer",
+                  "path": "straight",
+                  "color": {
+                    "field": "backlog news",
+                    "fixed": "text"
+                  },
+                  "size": {
+                    "fixed": 2,
+                    "min": 1,
+                    "max": 10
+                  },
+                  "direction": "forward",
+                  "lineStyle": {
+                    "style": "dashed",
+                    "animate": true
+                  },
+                  "vertices": []
+                }
+              ],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 55.5,
+                "top": 43,
+                "right": 37.0,
+                "bottom": 41,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "text",
+              "name": "news label",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "news"
+                },
+                "size": 11,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 54.5,
+                "top": 60,
+                "right": 36.0,
+                "bottom": 35,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "keyword-matcher",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "size": 10,
+                "align": "center",
+                "valign": "middle"
+              },
+              "border": {
+                "width": 1,
+                "radius": 2,
+                "color": {
+                  "field": "err keyword-matcher",
+                  "fixed": "text"
+                }
+              },
+              "connections": [
+                {
+                  "source": {
+                    "x": 1,
+                    "y": 0
+                  },
+                  "target": {
+                    "x": -1,
+                    "y": 0
+                  },
+                  "targetName": "match-urls",
+                  "path": "straight",
+                  "color": {
+                    "fixed": "text"
+                  },
+                  "size": {
+                    "fixed": 2,
+                    "min": 1,
+                    "max": 10
+                  },
+                  "direction": "forward",
+                  "lineStyle": {
+                    "style": "dashed",
+                    "animate": true
+                  },
+                  "vertices": []
+                }
+              ],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 65,
+                "top": 6,
+                "right": 24,
+                "bottom": 72,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "text",
+              "name": "keyword-matcher title",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "Keyword matcher"
+                },
+                "size": 11,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 65,
+                "top": 8,
+                "right": 24,
+                "bottom": 87,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "keyword-matcher value",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "keyword_checked",
+                  "fixed": ""
+                },
+                "size": 22,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 65,
+                "top": 14,
+                "right": 24,
+                "bottom": 74,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "like-model-matcher",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "size": 10,
+                "align": "center",
+                "valign": "middle"
+              },
+              "border": {
+                "width": 1,
+                "radius": 2,
+                "color": {
+                  "field": "err like-model-matcher",
+                  "fixed": "text"
+                }
+              },
+              "connections": [
+                {
+                  "source": {
+                    "x": 1,
+                    "y": 1
+                  },
+                  "target": {
+                    "x": -1,
+                    "y": -1
+                  },
+                  "targetName": "match-urls",
+                  "path": "straight",
+                  "color": {
+                    "fixed": "text"
+                  },
+                  "size": {
+                    "fixed": 2,
+                    "min": 1,
+                    "max": 10
+                  },
+                  "direction": "forward",
+                  "lineStyle": {
+                    "style": "dashed",
+                    "animate": true
+                  },
+                  "vertices": []
+                },
+                {
+                  "source": {
+                    "x": 1,
+                    "y": 0
+                  },
+                  "target": {
+                    "x": -1,
+                    "y": 0
+                  },
+                  "targetName": "like-model",
+                  "path": "straight",
+                  "color": {
+                    "field": "like_p95",
+                    "fixed": "text"
+                  },
+                  "size": {
+                    "fixed": 2,
+                    "min": 1,
+                    "max": 10
+                  },
+                  "direction": "both",
+                  "lineStyle": {
+                    "style": "dashed",
+                    "animate": true
+                  },
+                  "vertices": []
+                }
+              ],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 65,
+                "top": 40,
+                "right": 24,
+                "bottom": 38,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "text",
+              "name": "like-model-matcher title",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "Like-model matcher"
+                },
+                "size": 11,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 65,
+                "top": 42,
+                "right": 24,
+                "bottom": 53,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "like-model-matcher value",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "like_scored",
+                  "fixed": ""
+                },
+                "size": 22,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 65,
+                "top": 48,
+                "right": 24,
+                "bottom": 40,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "news-indexer",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "size": 10,
+                "align": "center",
+                "valign": "middle"
+              },
+              "border": {
+                "width": 1,
+                "radius": 2,
+                "color": {
+                  "field": "err news-indexer",
+                  "fixed": "text"
+                }
+              },
+              "connections": [
+                {
+                  "source": {
+                    "x": 1,
+                    "y": 0
+                  },
+                  "target": {
+                    "x": -1,
+                    "y": 0
+                  },
+                  "targetName": "qdrant",
+                  "path": "straight",
+                  "color": {
+                    "fixed": "text"
+                  },
+                  "size": {
+                    "fixed": 2,
+                    "min": 1,
+                    "max": 10
+                  },
+                  "direction": "forward",
+                  "lineStyle": {
+                    "style": "dashed",
+                    "animate": true
+                  },
+                  "vertices": []
+                }
+              ],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 65,
+                "top": 74,
+                "right": 24,
+                "bottom": 4,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "text",
+              "name": "news-indexer title",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "News indexer"
+                },
+                "size": 11,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 65,
+                "top": 76,
+                "right": 24,
+                "bottom": 19,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "news-indexer value",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "indexed",
+                  "fixed": ""
+                },
+                "size": 22,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 65,
+                "top": 82,
+                "right": 24,
+                "bottom": 6,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "ellipse",
+              "name": "match-urls",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "backlog match-urls",
+                  "fixed": ""
+                },
+                "size": 12,
+                "align": "center",
+                "valign": "middle"
+              },
+              "border": {
+                "width": 1,
+                "color": {
+                  "field": "backlog match-urls",
+                  "fixed": "text"
+                }
+              },
+              "connections": [
+                {
+                  "source": {
+                    "x": 1,
+                    "y": 0
+                  },
+                  "target": {
+                    "x": -1,
+                    "y": 0
+                  },
+                  "targetName": "raindrop-integration",
+                  "path": "straight",
+                  "color": {
+                    "field": "backlog match-urls",
+                    "fixed": "text"
+                  },
+                  "size": {
+                    "fixed": 2,
+                    "min": 1,
+                    "max": 10
+                  },
+                  "direction": "forward",
+                  "lineStyle": {
+                    "style": "dashed",
+                    "animate": true
+                  },
+                  "vertices": []
+                }
+              ],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 79,
+                "top": 9,
+                "right": 13.5,
+                "bottom": 75,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "text",
+              "name": "match-urls label",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "match-urls"
+                },
+                "size": 11,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 78,
+                "top": 26,
+                "right": 12.5,
+                "bottom": 69,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "raindrop-integration",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "size": 10,
+                "align": "center",
+                "valign": "middle"
+              },
+              "border": {
+                "width": 1,
+                "radius": 2,
+                "color": {
+                  "field": "err raindrop-integration",
+                  "fixed": "text"
+                }
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 89.5,
+                "top": 6,
+                "right": 0.5,
+                "bottom": 72,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "text",
+              "name": "raindrop-integration title",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "Raindrop"
+                },
+                "size": 11,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 89.5,
+                "top": 8,
+                "right": 0.5,
+                "bottom": 87,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "raindrop-integration value",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "bookmarked",
+                  "fixed": ""
+                },
+                "size": 22,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 89.5,
+                "top": 14,
+                "right": 0.5,
+                "bottom": 74,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "server",
+              "name": "like-model",
+              "config": {
+                "type": "Single",
+                "blinkRate": {
+                  "field": "blink like-model-matcher",
+                  "fixed": 0,
+                  "min": 0,
+                  "max": 4,
+                  "mode": "clamped"
+                },
+                "bulbColor": {
+                  "fixed": "green"
+                },
+                "statusColor": {
+                  "fixed": "#8a8a8a"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 79.5,
+                "top": 42,
+                "right": 15.5,
+                "bottom": 42,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "text",
+              "name": "like-model caption",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "Like-model p95"
+                },
+                "size": 11,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 85.5,
+                "top": 42,
+                "right": 1.5,
+                "bottom": 53,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "like-model caption value",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "like_p95",
+                  "fixed": ""
+                },
+                "size": 18,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 85.5,
+                "top": 48,
+                "right": 1.5,
+                "bottom": 44,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "server",
+              "name": "qdrant",
+              "config": {
+                "type": "Database",
+                "blinkRate": {
+                  "field": "blink news-indexer",
+                  "fixed": 0,
+                  "min": 0,
+                  "max": 4,
+                  "mode": "clamped"
+                },
+                "bulbColor": {
+                  "fixed": "green"
+                },
+                "statusColor": {
+                  "fixed": "#8a8a8a"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 79.5,
+                "top": 74,
+                "right": 15.5,
+                "bottom": 8,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "text",
+              "name": "qdrant caption",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "Qdrant"
+                },
+                "size": 11,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 85.5,
+                "top": 76,
+                "right": 1.5,
+                "bottom": 19,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "qdrant caption value",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "qdrant_points",
+                  "fixed": ""
+                },
+                "size": 18,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 85.5,
+                "top": 82,
+                "right": 1.5,
+                "bottom": 10,
+                "rotation": 0
+              }
+            }
+          ],
+          "constraint": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "placement": {}
+        }
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 24,
+        "h": 17
+      },
+      "id": 8
+    },
+    {
+      "type": "row",
+      "title": "Yield",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [],
+      "id": 9
+    },
+    {
+      "type": "bargauge",
+      "title": "Digestion funnel",
+      "description": "How many items survive each step in the selected time range.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"article-feeder\",span_name=\"process feed-urls\"}[$__range]))",
+          "legendFormat": "Feeds polled",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"article-feeder\",span_name=\"publish article-urls\"}[$__range]))",
+          "legendFormat": "Articles discovered",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "C",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"news-feeder\",span_name=\"POST defuddle\",status_code!=\"STATUS_CODE_ERROR\"}[$__range]))",
+          "legendFormat": "Full text extracted",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "D",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"news-feeder\",span_name=~\"publish news.*\"}[$__range]))",
+          "legendFormat": "News published",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "E",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{span_name=\"publish match-urls\"}[$__range]))",
+          "legendFormat": "Matched",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "F",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"raindrop-integration\",span_name=\"POST raindrop\",status_code!=\"STATUS_CODE_ERROR\"}[$__range]))",
+          "legendFormat": "Bookmarked",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 10,
+        "h": 10
+      },
+      "id": 10
+    },
+    {
+      "type": "piechart",
+      "title": "Language mix",
+      "description": "Published news by detected language.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (span_name) (increase(traces_spanmetrics_calls_total{service=\"news-feeder\",span_name=~\"publish news.*\"}[$__range]))",
+          "legendFormat": "{{span_name}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "publish news\\.(.*)",
+            "renamePattern": "$1"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "en"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "EN"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "de"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "DE"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "undetermined"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "N/A"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "pieType": "donut",
+        "displayLabels": [],
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "values": [
+            "value",
+            "percent"
+          ],
+          "showLegend": true
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 24,
+        "w": 6,
+        "h": 10
+      },
+      "id": 11
+    },
+    {
+      "type": "gauge",
+      "title": "Yield",
+      "description": "Success ratios between steps in the selected time range. Match rate is the share of news worth bookmarking.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"article-feeder\",span_name=\"GET rss-feed\",status_code!=\"STATUS_CODE_ERROR\"}[$__range])) / clamp_min(sum(increase(traces_spanmetrics_calls_total{service=\"article-feeder\",span_name=\"GET rss-feed\"}[$__range])), 1)",
+          "legendFormat": "Feeds reachable",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"news-feeder\",span_name=\"process article-urls\",status_code!=\"STATUS_CODE_ERROR\"}[$__range])) / clamp_min(sum(increase(traces_spanmetrics_calls_total{service=\"news-feeder\",span_name=\"process article-urls\"}[$__range])), 1)",
+          "legendFormat": "Articles extracted",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "C",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"news-indexer\",span_kind=\"SPAN_KIND_CONSUMER\"}[$__range])) / clamp_min(sum(increase(traces_spanmetrics_calls_total{service=\"news-feeder\",span_name=~\"publish news.*\"}[$__range])), 1)",
+          "legendFormat": "News indexed",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "D",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{span_name=\"publish match-urls\"}[$__range])) / clamp_min(sum(increase(traces_spanmetrics_calls_total{service=\"news-feeder\",span_name=~\"publish news.*\"}[$__range])), 1)",
+          "legendFormat": "Match rate",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 1,
+          "min": 0,
+          "max": 1,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.7
+              },
+              {
+                "color": "green",
+                "value": 0.9
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "News indexed"
+            },
+            "properties": [
+              {
+                "id": "max",
+                "value": 1.2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Match rate"
+            },
+            "properties": [
+              {
+                "id": "max",
+                "value": 0.25
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showThresholdLabels": false,
+        "sizing": "auto",
+        "minVizWidth": 75,
+        "minVizHeight": 75,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 24,
+        "w": 8,
+        "h": 10
+      },
+      "id": 12
+    },
+    {
+      "type": "row",
+      "title": "Throughput",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [],
+      "id": 13
+    },
+    {
+      "type": "timeseries",
+      "title": "Items / min (log scale)",
+      "description": "Items per minute leaving each step. Diamonds are exemplars: click one to open the trace.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum(rate(traces_spanmetrics_calls_total{service=\"article-feeder\",span_name=\"process feed-urls\"}[$__rate_interval])) * 60",
+          "legendFormat": "Feeds polled",
+          "exemplar": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "sum(rate(traces_spanmetrics_calls_total{service=\"article-feeder\",span_name=\"publish article-urls\"}[$__rate_interval])) * 60",
+          "legendFormat": "Articles discovered",
+          "exemplar": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "C",
+          "expr": "sum(rate(traces_spanmetrics_calls_total{service=\"news-feeder\",span_name=~\"publish news.*\"}[$__rate_interval])) * 60",
+          "legendFormat": "News digested",
+          "exemplar": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "D",
+          "expr": "sum(rate(traces_spanmetrics_calls_total{service=\"news-indexer\",span_kind=\"SPAN_KIND_CONSUMER\"}[$__rate_interval])) * 60",
+          "legendFormat": "Indexed",
+          "exemplar": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "E",
+          "expr": "sum(rate(traces_spanmetrics_calls_total{span_name=\"publish match-urls\"}[$__rate_interval])) * 60",
+          "legendFormat": "Matches",
+          "exemplar": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "F",
+          "expr": "sum(rate(traces_spanmetrics_calls_total{service=\"raindrop-integration\",span_name=\"POST raindrop\",status_code!=\"STATUS_CODE_ERROR\"}[$__rate_interval])) * 60",
+          "legendFormat": "Bookmarked",
+          "exemplar": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "spanNulls": true,
+            "scaleDistribution": {
+              "type": "log",
+              "log": 10
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "mean"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 15,
+        "h": 11
+      },
+      "id": 14
+    },
+    {
+      "type": "nodeGraph",
+      "title": "Service map",
+      "description": "Derived by Tempo from traces. Node arcs show the success/error share, click a node for traces.",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "serviceMap",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "layoutAlgorithm": "layered",
+        "zoomMode": "cooperative"
+      },
+      "gridPos": {
+        "x": 15,
+        "y": 35,
+        "w": 9,
+        "h": 11
+      },
+      "id": 15
+    },
+    {
+      "type": "row",
+      "title": "Latency",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 46,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [],
+      "id": 16
+    },
+    {
+      "type": "heatmap",
+      "title": "Latency of $latency_service",
+      "description": "Distribution of consumer and outgoing request span durations. Exemplars link to traces.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (le) (increase(traces_spanmetrics_latency_bucket{service=~\"$latency_service\",span_kind=~\"SPAN_KIND_CONSUMER|SPAN_KIND_CLIENT\"}[$__rate_interval]))",
+          "legendFormat": "{{le}}",
+          "format": "heatmap",
+          "exemplar": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "calculate": false,
+        "filterValues": {
+          "le": 1e-09
+        },
+        "rowsFrame": {
+          "layout": "auto"
+        },
+        "yAxis": {
+          "axisPlacement": "left",
+          "unit": "s",
+          "reverse": false
+        },
+        "tooltip": {
+          "mode": "single",
+          "yHistogram": true,
+          "showColorScale": true
+        },
+        "legend": {
+          "show": true
+        }
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 47,
+        "w": 14,
+        "h": 10
+      },
+      "id": 17
+    },
+    {
+      "type": "bargauge",
+      "title": "Slowest steps (p95)",
+      "description": "95th percentile duration per step in the selected time range. 16.4 s means at least 16.4 s, the largest latency bucket.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sort_desc(histogram_quantile(0.95, sum by (le, service, span_name) (rate(traces_spanmetrics_latency_bucket{service=~\"feed-feeder|article-feeder|news-feeder|keyword-matcher|like-model-matcher|news-indexer|raindrop-integration\",span_kind!=\"SPAN_KIND_PRODUCER\"}[$__range]))))",
+          "legendFormat": "{{service}} · {{span_name}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 2,
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 5
+              },
+              {
+                "color": "red",
+                "value": 20
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 47,
+        "w": 10,
+        "h": 10
+      },
+      "id": 18
+    },
+    {
+      "type": "row",
+      "title": "Queues",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 57,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [],
+      "id": 19
+    },
+    {
+      "type": "state-timeline",
+      "title": "Queue state",
+      "description": "Pending messages per <stream>/<consumer>.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (stream_name, consumer_name) (jetstream_consumer_num_pending)",
+          "legendFormat": "{{stream_name}}/{{consumer_name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Drained",
+                  "color": "green",
+                  "index": 0
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 1,
+                "to": 99,
+                "result": {
+                  "text": "Digesting",
+                  "color": "yellow",
+                  "index": 1
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 100,
+                "to": 999,
+                "result": {
+                  "text": "Piling up",
+                  "color": "orange",
+                  "index": 2
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 1000,
+                "to": null,
+                "result": {
+                  "text": "Choking",
+                  "color": "red",
+                  "index": 3
+                }
+              }
+            }
+          ],
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "alignValue": "center",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 58,
+        "w": 12,
+        "h": 9
+      },
+      "id": 20
+    },
+    {
+      "type": "status-history",
+      "title": "Failure ratio per step",
+      "description": "Share of consumed messages that failed, per service and subject.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "interval": "10m",
+      "maxDataPoints": 48,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "(sum by (service, span_name) (rate(traces_spanmetrics_calls_total{span_kind=\"SPAN_KIND_CONSUMER\",status_code=\"STATUS_CODE_ERROR\"}[$__rate_interval])) or 0 * sum by (service, span_name) (rate(traces_spanmetrics_calls_total{span_kind=\"SPAN_KIND_CONSUMER\"}[$__rate_interval]))) / sum by (service, span_name) (rate(traces_spanmetrics_calls_total{span_kind=\"SPAN_KIND_CONSUMER\"}[$__rate_interval]))",
+          "legendFormat": "{{service}} · {{span_name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.05
+              },
+              {
+                "color": "red",
+                "value": 0.2
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 58,
+        "w": 12,
+        "h": 9
+      },
+      "id": 21
+    },
+    {
+      "type": "row",
+      "title": "Payload",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 67,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [],
+      "id": 22
+    },
+    {
+      "type": "barchart",
+      "title": "Top news sources",
+      "description": "Domains with the most extracted articles (TraceQL metrics, limited to 3h by Tempo).",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "timeFrom": "3h",
+      "targets": [
+        {
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "refId": "A",
+          "queryType": "traceql",
+          "query": "{ span.defuddle.domain != nil } | count_over_time() by (span.defuddle.domain)",
+          "metricsQueryType": "range"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "reduce",
+          "options": {
+            "mode": "seriesToRows",
+            "reducers": [
+              "sum"
+            ]
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Total",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "limit",
+          "options": {
+            "limitField": 12
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "xField": "Field",
+        "showValue": "always",
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 68,
+        "w": 8,
+        "h": 12
+      },
+      "id": 23
+    },
+    {
+      "type": "table",
+      "title": "Freshly digested news",
+      "description": "Latest articles published as news. Click a URL to read it.",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "refId": "A",
+          "queryType": "traceql",
+          "query": "{ resource.service.name = \"news-feeder\" && name =~ \"publish news.*\" } | select(span.url)",
+          "tableType": "spans",
+          "limit": 25,
+          "spss": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "url"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open article",
+                    "url": "${__value.raw}",
+                    "targetBlank": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Start time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeFromNow"
+              },
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "Start time",
+            "desc": true
+          }
+        ]
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 68,
+        "w": 8,
+        "h": 12
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Trace Service": true,
+              "Trace Name": true,
+              "Name": true,
+              "Duration": true,
+              "service.name": true
+            },
+            "indexByName": {
+              "Start time": 0,
+              "url": 1,
+              "Span ID": 3
+            },
+            "renameByName": {}
+          }
+        }
+      ],
+      "timeFrom": "1h",
+      "id": 24
+    },
+    {
+      "type": "table",
+      "title": "Latest matches",
+      "description": "Latest news matched for bookmarking.",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "refId": "A",
+          "queryType": "traceql",
+          "query": "{ name = \"publish match-urls\" } | select(span.url, resource.service.name)",
+          "tableType": "spans",
+          "limit": 100,
+          "spss": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "url"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open article",
+                    "url": "${__value.raw}",
+                    "targetBlank": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Start time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeFromNow"
+              },
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "Start time",
+            "desc": true
+          }
+        ]
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 68,
+        "w": 8,
+        "h": 12
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Trace Service": true,
+              "Trace Name": true,
+              "Name": true,
+              "Duration": true
+            },
+            "indexByName": {
+              "Start time": 0,
+              "url": 1,
+              "service.name": 2,
+              "Span ID": 4
+            },
+            "renameByName": {
+              "service.name": "Matched by"
+            }
+          }
+        }
+      ],
+      "id": 25
+    },
+    {
+      "type": "row",
+      "title": "Anomalies",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 80,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [],
+      "id": 26
+    },
+    {
+      "type": "logs",
+      "title": "Error log",
+      "description": "Error log lines of the pipeline services. Trace IDs link to Tempo.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "{service=~\"feed-feeder|article-feeder|news-feeder|keyword-matcher|like-model-matcher|news-indexer|raindrop-integration\"} |~ \"(?i)(error|panic|fatal)\""
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "dedupStrategy": "signature",
+        "sortOrder": "Descending"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 81,
+        "w": 24,
+        "h": 10
+      },
+      "id": 27
+    }
+  ]
+}
