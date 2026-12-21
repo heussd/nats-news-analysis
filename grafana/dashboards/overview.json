@@ -63,6 +63,46 @@
   },
   "panels": [
     {
+      "id": 9,
+      "type": "stat",
+      "title": "Replicas (autoscaler)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (service) (autoscaler_replicas)",
+          "refId": "A",
+          "legendFormat": "{{service}}",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "links": [
+            {
+              "title": "Autoscaler dashboard",
+              "url": "/d/autoscaler?${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      }
+    },
+    {
       "type": "table",
       "title": "Consumers",
       "datasource": {
@@ -211,7 +251,7 @@
       "id": 2,
       "gridPos": {
         "x": 0,
-        "y": 0,
+        "y": 4,
         "w": 24,
         "h": 9
       }
@@ -245,7 +285,7 @@
       "id": 7,
       "gridPos": {
         "x": 0,
-        "y": 9,
+        "y": 13,
         "w": 24,
         "h": 8
       }
@@ -278,7 +318,7 @@
       "id": 6,
       "gridPos": {
         "x": 0,
-        "y": 17,
+        "y": 21,
         "w": 24,
         "h": 8
       }
@@ -423,7 +463,7 @@
       "id": 8,
       "gridPos": {
         "x": 0,
-        "y": 33,
+        "y": 37,
         "w": 24,
         "h": 9
       }
@@ -456,7 +496,7 @@
       "id": 3,
       "gridPos": {
         "x": 0,
-        "y": 25,
+        "y": 29,
         "w": 8,
         "h": 8
       }
@@ -488,7 +528,7 @@
       "id": 4,
       "gridPos": {
         "x": 8,
-        "y": 25,
+        "y": 29,
         "w": 8,
         "h": 8
       }
@@ -521,7 +561,7 @@
       "id": 5,
       "gridPos": {
         "x": 16,
-        "y": 25,
+        "y": 29,
         "w": 8,
         "h": 8
       }

@@ -1,0 +1,193 @@
+#!/usr/bin/env bash
+# Scales pipeline services on Apple `container` (one VM per replica), next to the core
+# stack in the `news-analysis` container machine. Stopping a replica stops its VM,
+# which returns its memory to macOS.
+#
+# Usage: autoscaler/scale.sh <service> <replicas>
+#        autoscaler/scale.sh <service> pull     (updates the service's image)
+#   service: keyword-matcher | news-indexer | like-model-server | like-model-matcher
+#            | defuddle | news-feeder
+#
+# HTTP backends (like-model-server, defuddle) sit behind an nginx load balancer named
+# <backend>-loadbalancer, which their clients (like-model-matcher, news-feeder) call.
+# Containers get a new IP on every start and cannot resolve each other by name, so a
+# load balancer's upstreams are re-rendered whenever its backend is scaled, and clients
+# are given the load balancer's IP when they start.
+set -euo pipefail
+
+service="${1:?usage: $0 <service> <replicas|pull>}"
+replicas="${2:?usage: $0 <service> <replicas|pull>}"
+
+cd "$(dirname "$0")/.."
+source .env # KEYWORDS_FILE_URL
+
+image_prefix="ghcr.io/heussd/nats-news-analysis"
+machine_ip="$(container machine inspect news-analysis | jq -r '.[0].ipAddress')"
+nats_url="$machine_ip:4222"
+otlp_endpoint="http://$machine_ip:4318"
+
+ip_of() {
+    container list --format json |
+        jq -r --arg name "$1" '.[] | select(.id == $name) | .status.networks[0].ipv4Address' |
+        cut -d/ -f1
+}
+
+image_of() {
+    case "$1" in
+    keyword-matcher | news-indexer | like-model-matcher | news-feeder) echo "$image_prefix/$1:latest" ;;
+    like-model-server) echo "ghcr.io/heussd/like-model-server:latest" ;;
+    defuddle) echo "ghcr.io/heussd/defuddle-server:latest" ;;
+    esac
+}
+
+backend_port() {
+    case "$1" in
+    like-model-server) echo 8000 ;;
+    defuddle) echo 3000 ;;
+    esac
+}
+
+run_keyword_matcher() {
+    container run "$@" \
+        --memory 200M \
+        --env "NATS_URL=$nats_url" \
+        --env "OTEL_EXPORTER_OTLP_ENDPOINT=$otlp_endpoint" \
+        --env "KEYWORDS_FILE_URL=$KEYWORDS_FILE_URL" \
+        --env "NATS_SUBSCRIBE_SUBJECT=news.*" \
+        --env "NATS_CONSUMER=default" \
+        --env "NATS_PUBLISH_SUBJECT=match-urls" \
+        "$(image_of keyword-matcher)"
+}
+
+run_news_indexer() {
+    container run "$@" \
+        --memory 2G \
+        --env "NATS_URL=$nats_url" \
+        --env "OTEL_EXPORTER_OTLP_ENDPOINT=$otlp_endpoint" \
+        --env "QDRANT_SERVER=http://$machine_ip:6333" \
+        "$(image_of news-indexer)"
+}
+
+run_like_model_server() {
+    container run "$@" \
+        --memory 5G \
+        "$(image_of like-model-server)"
+}
+
+run_like_model_matcher() {
+    start_loadbalancer like-model-server
+    container run "$@" \
+        --memory 200M \
+        --env "NATS_URL=$nats_url" \
+        --env "OTEL_EXPORTER_OTLP_ENDPOINT=$otlp_endpoint" \
+        --env "NATS_SUBSCRIBE_SUBJECT=news.*" \
+        --env "NATS_PUBLISH_SUBJECT=match-urls" \
+        --env "LIKE_MODEL_SERVER=http://$(ip_of like-model-server-loadbalancer)" \
+        "$(image_of like-model-matcher)"
+}
+
+run_defuddle() {
+    container run "$@" \
+        --memory 1G \
+        --env "ALLOW_PRIVATE_NETWORKS=false" \
+        "$(image_of defuddle)"
+}
+
+run_news_feeder() {
+    start_loadbalancer defuddle
+    container run "$@" \
+        --memory 200M \
+        --env "NATS_URL=$nats_url" \
+        --env "OTEL_EXPORTER_OTLP_ENDPOINT=$otlp_endpoint" \
+        --env "DEFUDDLE_SERVER=http://$(ip_of defuddle-loadbalancer)" \
+        "$(image_of news-feeder)"
+}
+
+render_loadbalancer_config() {
+    local backend=$1
+    local port
+    port="$(backend_port "$backend")"
+    local servers=""
+    for name in $(container list --quiet --label "service=$backend"); do
+        servers+="    server $(ip_of "$name"):$port;"$'\n'
+    done
+
+    mkdir -p "$PWD/_storage/$backend-loadbalancer"
+    cat >"$PWD/_storage/$backend-loadbalancer/default.conf" <<EOF
+upstream $backend {
+    # nginx refuses an empty upstream; without replicas, requests get a 502.
+    server 127.0.0.1:$port down;
+$servers}
+
+server {
+    listen 80;
+    location / {
+        proxy_pass http://$backend;
+    }
+}
+EOF
+}
+
+start_loadbalancer() {
+    local backend=$1
+    if [[ -n "$(ip_of "$backend-loadbalancer")" ]]; then
+        return
+    fi
+    render_loadbalancer_config "$backend"
+    container run \
+        --detach \
+        --rm \
+        --progress none \
+        --name "$backend-loadbalancer" \
+        --memory 200M \
+        --volume "$PWD/_storage/$backend-loadbalancer:/etc/nginx/conf.d:ro" \
+        docker.io/library/nginx:latest \
+        >/dev/null
+}
+
+reload_loadbalancer() {
+    local backend=$1
+    render_loadbalancer_config "$backend"
+    if [[ -z "$(ip_of "$backend-loadbalancer")" ]]; then
+        return
+    fi
+    container exec "$backend-loadbalancer" nginx -s reload
+}
+
+run_replica="run_${service//-/_}"
+if ! declare -F "$run_replica" >/dev/null; then
+    echo "unknown service: $service" >&2
+    exit 2
+fi
+
+if [[ "$replicas" == "pull" ]]; then
+    # One download at a time: with parallel downloads, the 3.8 GB like-model-server
+    # image fails with HTTP2 StreamClosed errors.
+    container image pull --progress none --max-concurrent-downloads 1 "$(image_of "$service")"
+    exit
+fi
+
+running="$(container list --quiet --label "service=$service")"
+
+for ((index = 1; index <= replicas; index++)); do
+    name="$service-$index"
+    if ! grep --quiet --line-regexp "$name" <<<"$running"; then
+        "$run_replica" \
+            --detach \
+            --rm \
+            --progress none \
+            --name "$name" \
+            --label "service=$service" \
+            >/dev/null
+    fi
+done
+
+for name in $running; do
+    if ((${name##*-} > replicas)); then
+        container stop "$name" >/dev/null
+    fi
+done
+
+if [[ -n "$(backend_port "$service")" ]]; then
+    reload_loadbalancer "$service"
+fi

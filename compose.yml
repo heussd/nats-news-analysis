@@ -12,7 +12,7 @@ services:
     defuddle:
         image: ghcr.io/heussd/defuddle-server
         deploy:
-            replicas: 2
+            replicas: 0 # auto-scaled
         environment:
             ALLOW_PRIVATE_NETWORKS: "false"
         restart: always
@@ -30,7 +30,7 @@ services:
         depends_on:
             - nats-server
         deploy:
-            replicas: 3
+            replicas: 2
         environment:
             - NATS_URL=nats-server:4222
     news-feeder:
@@ -40,7 +40,7 @@ services:
             - nats-server
             - loadbalancer
         deploy:
-            replicas: 2
+            replicas: 0 # auto-scaled
         environment:
             - NATS_URL=nats-server:4222
             - DEFUDDLE_SERVER=http://loadbalancer:80
@@ -50,7 +50,7 @@ services:
         depends_on:
             - nats-server
         deploy:
-            replicas: 4
+            replicas: 0 # auto-scaled
         environment:
             - NATS_URL=nats-server:4222
             - KEYWORDS_FILE_URL=${KEYWORDS_FILE_URL}
@@ -64,7 +64,7 @@ services:
             - nats-server
             - like-model-server
         deploy:
-            replicas: 1
+            replicas: 0 # auto-scaled
         environment:
             - NATS_URL=nats-server:4222
             - NATS_SUBSCRIBE_SUBJECT=news.*
@@ -96,6 +96,8 @@ services:
     loadbalancer:
         image: docker.io/nginx
         restart: always
+        deploy:
+            replicas: 0 # auto-scaled
         volumes:
             - "./loadbalancer/nginx.conf.template:/etc/nginx/templates/nginx.conf.template:ro"
         environment:
@@ -109,4 +111,4 @@ services:
         image: ghcr.io/heussd/like-model-server:latest
         restart: always
         deploy:
-            replicas: 1
+            replicas: 0 # auto-scaled

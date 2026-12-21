@@ -39,6 +39,7 @@ services:
         privileged: true
         ports:
             - '12345:12345'
+            - '4318:4318' # OTLP/HTTP for services running outside this stack (autoscaler/)
         depends_on:
             - loki
             - prometheus
@@ -193,14 +194,29 @@ configs:
                 endpoint = "0.0.0.0:4318"
               }
               output {
-                traces = [otelcol.processor.batch.default.input]
+                traces  = [otelcol.processor.batch.default.input]
+                logs    = [otelcol.processor.batch.default.input]
+                metrics = [otelcol.processor.batch.default.input]
               }
             }
 
             otelcol.processor.batch "default" {
               output {
-                traces = [otelcol.exporter.otlp.tempo.input]
+                traces  = [otelcol.exporter.otlp.tempo.input]
+                logs    = [otelcol.exporter.otlphttp.loki.input]
+                metrics = [otelcol.exporter.prometheus.default.input]
               }
+            }
+
+            // Loki's native OTLP endpoint; service.name becomes the service_name label.
+            otelcol.exporter.otlphttp "loki" {
+              client {
+                endpoint = "http://loki:3100/otlp"
+              }
+            }
+
+            otelcol.exporter.prometheus "default" {
+              forward_to = [prometheus.remote_write.default.receiver]
             }
 
             otelcol.exporter.otlp "tempo" {
