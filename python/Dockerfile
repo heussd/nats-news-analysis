@@ -9,18 +9,6 @@ WORKDIR /app
 COPY uv.lock pyproject.toml ./
 RUN uv sync --locked --no-install-project --no-editable --compile-bytecode
 
-ENV HF_HOME=/.cache/
-ARG HF_HOME=/.cache/
-
-RUN uv run python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('google/embeddinggemma-2')"
-
-ENV HF_HUB_OFFLINE=1 \
-    TRANSFORMERS_OFFLINE=1 \
-    F_DATASETS_OFFLINE=1 \
-    ONNX_RUNTIME_OFFLINE=1 \
-    ORT_DISABLE_ALL_LOGS=1
-
-
 FROM base AS devcontainer
 
 RUN apt update && apt install -y --no-install-recommends \

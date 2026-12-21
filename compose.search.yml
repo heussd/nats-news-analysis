@@ -28,6 +28,7 @@ services:
         environment:
             - 'NATS_URL=nats-server:4222'
             - 'QDRANT_SERVER=http://qdrant:6333'
+            - 'OLLAMA_HOST=${OLLAMA_HOST}'
             - 'OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318'
     search-mcp-server:
         build:
@@ -42,6 +43,7 @@ services:
             - '8000:8000'
         environment:
             - 'QDRANT_SERVER=http://qdrant:6333'
+            - 'OLLAMA_HOST=${OLLAMA_HOST}'
             - 'OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318'
             - 'RAINDROP_RSS_FEED=${RAINDROP_RSS_FEED}'
     search-rest-server:
@@ -57,4 +59,5 @@ services:
             - "8001:8000"
         environment:
             - 'QDRANT_SERVER=http://qdrant:6333'
+            - 'OLLAMA_HOST=${OLLAMA_HOST}'
             - 'OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318'

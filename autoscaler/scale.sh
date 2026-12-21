@@ -19,7 +19,7 @@ service="${1:?usage: $0 <service> <replicas|pull>}"
 replicas="${2:?usage: $0 <service> <replicas|pull>}"
 
 cd "$(dirname "$0")/.."
-source .env # KEYWORDS_FILE_URL
+source .env # KEYWORDS_FILE_URL, OLLAMA_HOST
 
 image_prefix="ghcr.io/heussd/nats-news-analysis"
 machine_ip="$(container machine inspect news-analysis | jq -r '.[0].ipAddress')"
@@ -65,6 +65,7 @@ run_news_indexer() {
         --env "NATS_URL=$nats_url" \
         --env "OTEL_EXPORTER_OTLP_ENDPOINT=$otlp_endpoint" \
         --env "QDRANT_SERVER=http://$machine_ip:6333" \
+        --env "OLLAMA_HOST=$OLLAMA_HOST" \
         "$(image_of news-indexer)"
 }
 
