@@ -2,7 +2,8 @@
 # Scales the services on Apple `container` (see scale.sh) by the pending messages of the
 # NATS consumer each one reads from. Runs until stopped. Logs and the replica count of
 # every service go to Alloy via OTLP (Loki: {service_name="autoscaler"},
-# Prometheus: autoscaler_replicas).
+# Prometheus: autoscaler_replicas). When stopped, scales all services to 0 replicas and
+# stops their load balancers.
 #
 # Usage: autoscaler/autoscale.sh
 set -euo pipefail
@@ -19,9 +20,9 @@ services="\
 defuddle              article-urls/default     2             10
 news-feeder           article-urls/default     4             10
 keyword-matcher       news/default             4             20
-news-indexer          news/indexer             4             10
-like-model-server     news/like-model-matcher  4             10
-like-model-matcher    news/like-model-matcher  4             10"
+news-indexer          news/indexer             3             10
+like-model-server     news/like-model-matcher  3             10
+like-model-matcher    news/like-model-matcher  3             10"
 
 machine_ip="$(container machine inspect news-analysis | jq -r '.[0].ipAddress')"
 nats_monitoring="http://$machine_ip:8222"
@@ -146,6 +147,21 @@ check_all() {
         autoscale "$service" "$consumer" "$max" "$per_replica"
     done <<<"$services"
 }
+
+shut_down() {
+    log INFO "Autoscaler stopping, scaling all services to 0 replicas"
+    while read -r service _; do
+        ./scale.sh "$service" 0 || log ERROR "Scaling $service to 0 replicas failed"
+        record_replicas "$service" 0
+    done <<<"$services"
+    for loadbalancer in $(container list --quiet | grep -- '-loadbalancer$'); do
+        container stop "$loadbalancer" >/dev/null || log ERROR "Stopping $loadbalancer failed"
+    done
+    log INFO "Autoscaler stopped"
+    exit
+}
+
+trap shut_down INT TERM
 
 log INFO "Autoscaler started"
 # In the background, so a large download doesn't hold up scaling. New replicas start

@@ -30,7 +30,7 @@ services:
         depends_on:
             - nats-server
         deploy:
-            replicas: 2
+            replicas: 4
         environment:
             - NATS_URL=nats-server:4222
     news-feeder:
