@@ -202,7 +202,7 @@ fi
 if [[ "$replicas" == "pull" ]]; then
     # One download at a time: with parallel downloads, the 3.8 GB like-model-server
     # image fails with HTTP2 StreamClosed errors.
-    container image pull --progress none --max-concurrent-downloads 1 "$(image_of "$service")"
+    container image pull --max-concurrent-downloads 1 "$(image_of "$service")"
     exit
 fi
 

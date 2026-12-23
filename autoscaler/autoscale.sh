@@ -177,8 +177,10 @@ autoscale() {
 pull_images() {
     while read -r service _; do
     	log INFO "Pulling $service"
-        ./scale.sh "$service" pull >/dev/null ||
-            log ERROR "Pulling the image of $service failed, keeping the local one"
+        if ! ./scale.sh "$service" pull >/dev/null; then
+            log ERROR "Pulling the image of $service failed, not starting"
+            exit 1
+        fi
     done <<<"$services"
     log INFO "Image pull finished"
 }
@@ -215,8 +217,7 @@ trap shut_down INT TERM
 trap 'exec >/dev/null 2>&1; shut_down' HUP
 
 log INFO "Autoscaler started"
-# In the background, so a large download doesn't hold up scaling. New replicas start
-# from the pulled image; running ones keep theirs until replaced.
+# New replicas start from the pulled image; running ones keep theirs until replaced.
 pull_images
 while true; do
     check_all
