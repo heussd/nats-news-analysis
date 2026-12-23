@@ -43,11 +43,11 @@ func main() {
 
 			_, langSpan := tracer.Start(ctx, "language detection")
 			langPostfix := langdetect.AssignSubjectPostfixBasedOnLanguage(
-				news.Content,
+				news.ContentRawText,
 			)
 			langSpan.SetAttributes(
 				attribute.String("language", string(langPostfix)),
-				attribute.Int("content_length", len(news.Content)),
+				attribute.Int("content_length", len(news.ContentRawText)),
 			)
 			langSpan.End()
 			news.Language = string(langPostfix)
