@@ -31,6 +31,13 @@
       "icon": "dashboard"
     },
     {
+      "title": "Message browser",
+      "type": "link",
+      "url": "http://news-analysis:8002",
+      "targetBlank": true,
+      "icon": "external link"
+    },
+    {
       "title": "Search UI",
       "type": "link",
       "url": "http://news-analysis:8001",
