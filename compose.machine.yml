@@ -17,3 +17,23 @@ services:
             - '6334:6334' # 6334 is the gRPC API.
         volumes:
             - './_storage/qdrant/:/qdrant/storage'
+    message-browser:
+        image: ghcr.io/heussd/nats-news-analysis/message-browser:latest
+        build:
+            context: golang/.
+            args:
+                - MAIN=message-browser
+            x-bake:
+                platforms:
+                    - linux/amd64
+                    - linux/arm64
+        restart: always
+        ports:
+            - '8002:8080' # Web page: bookmarks, latest first
+        environment:
+            - NATS_URL=nats://nats-server:4222
+            - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318 # Alloy is added by compose.obs.yml
+        labels:
+            logs: otlp # Logs arrive via OTLP, so Alloy must not read stdout too
+        depends_on:
+            - nats-server

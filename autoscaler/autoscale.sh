@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Scales the services on Apple `container` (see scale.sh) by the pending messages of the
 # NATS consumer each one reads from; feed-feeder reads none and always runs. Runs until
-# stopped. Logs and the running replicas of every service, and of message-browser, go to
+# stopped. Logs and the running replicas of every service go to
 # Alloy via OTLP (Loki: {service_name="autoscaler"}, Prometheus: autoscaler_replicas), as
 # does the output of services which cannot export logs themselves. When stopped, scales
 # all services to 0 replicas and stops their load balancers.
@@ -191,8 +191,6 @@ check_all() {
     while read -r service consumer max per_replica; do
         autoscale "$service" "$consumer" "$max" "$per_replica"
     done <<<"$services"
-    # Started by compose and not scaled here, only reported for the dashboard.
-    record_replicas message-browser "$(running_replicas "com.mocker.compose.service=message-browser")"
     for service in $stdout_only_services; do
         follow_logs "$service"
     done

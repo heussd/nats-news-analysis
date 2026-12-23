@@ -99,15 +99,6 @@ services:
             - 'QDRANT_SERVER=${QDRANT_SERVER}'
             - 'OLLAMA_HOST=${OLLAMA_HOST}'
             - 'OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT}'
-    message-browser:
-        image: ghcr.io/heussd/nats-news-analysis/message-browser:latest
-        restart: always
-        ports:
-            - '8002:8080' # Web page: news and bookmarks, latest first
-        environment:
-            - NATS_URL=${NATS_URL}
-            - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-}
-
 networks:
     default:
         name: default

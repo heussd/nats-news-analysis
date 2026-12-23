@@ -1,4 +1,4 @@
-// message-browser serves the news and bookmarks streams as web pages, latest first.
+// message-browser serves the bookmarks stream as a web page, latest first.
 // It only reads: no consumer, no acks, no state. The position is the URL's "before" sequence.
 //
 // Do not import internal/nats here: its init creates and updates streams.
@@ -34,6 +34,8 @@ import (
 )
 
 const (
+	// The stream name is that of internal/nats.
+	streamName    = "bookmarks"
 	pageSize      = 50
 	listenAddress = ":8080"
 	readTimeout   = 10 * time.Second
@@ -62,41 +64,16 @@ type messageStore interface {
 	) (*nats.RawStreamMsg, error)
 }
 
-// feed is one browsable stream. The stream names are those of internal/nats.
-type feed struct {
-	Title  string
-	Path   string
-	Stream string
-	decode func(
-		data []byte,
-		result *article,
-	) error
-}
-
-var (
-	newsFeed = feed{
-		Title:  "News",
-		Path:   "/",
-		Stream: "news",
-		decode: decodeNews,
-	}
-	bookmarkFeed = feed{
-		Title:  "Bookmarks",
-		Path:   "/bookmarks",
-		Stream: "bookmarks",
-		decode: decodeBookmark,
-	}
-)
-
 type article struct {
-	Seq    uint64
-	Queued time.Time
+	Seq uint64
+	// Saved is when the bookmark entered the stream; the page groups by its day.
+	Saved time.Time
 	// ReadID identifies the article in the browser's read marks.
 	ReadID    string
 	URL       string
 	Published string
 	News      model.News
-	// Bookmark is nil outside the bookmarks feed.
+	// Bookmark is nil if the message cannot be decoded.
 	Bookmark *model.Bookmark
 	// Analyses holds one entry per model which analysed the bookmark.
 	Analyses []model.AI
@@ -105,8 +82,6 @@ type article struct {
 }
 
 type pageData struct {
-	Title    string
-	Path     string
 	Articles []article
 	// Before is the cursor to the next older page, 0 if there is none.
 	Before uint64
@@ -158,15 +133,12 @@ func serve(
 
 func routes(store messageStore) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", browse(store, newsFeed))
-	mux.HandleFunc("GET /bookmarks", browse(store, bookmarkFeed))
+	mux.HandleFunc("GET /{$}", browse(store))
+	mux.Handle("GET /bookmarks", http.RedirectHandler("/", http.StatusMovedPermanently))
 	return mux
 }
 
-func browse(
-	store messageStore,
-	source feed,
-) http.HandlerFunc {
+func browse(store messageStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		before, err := parseBefore(r.URL.Query().Get("before"))
 		if err != nil {
@@ -177,7 +149,7 @@ func browse(
 		ctx, cancel := context.WithTimeout(r.Context(), readTimeout)
 		defer cancel()
 
-		data, err := readPage(ctx, store, source, before)
+		data, err := readPage(ctx, store, before)
 		if err != nil {
 			tracing.Error(ctx, err)
 			slog.ErrorContext(ctx, "Failed to read stream", "error", err)
@@ -206,26 +178,22 @@ func parseBefore(value string) (uint64, error) {
 func readPage(
 	ctx context.Context,
 	store messageStore,
-	source feed,
 	before uint64,
 ) (pageData, error) {
-	ctx, span := tracer.Start(ctx, "read "+source.Stream,
+	ctx, span := tracer.Start(ctx, "read "+streamName,
 		trace.WithSpanKind(trace.SpanKindClient),
 		trace.WithAttributes(
 			attribute.String("messaging.system", "nats"),
 			attribute.String("messaging.operation.type", "receive"),
-			attribute.String("messaging.destination.name", source.Stream),
+			attribute.String("messaging.destination.name", streamName),
 			attribute.String("peer.service", "nats"),
 		),
 	)
 	defer span.End()
 
 	start := time.Now()
-	data := pageData{
-		Title: source.Title,
-		Path:  source.Path,
-	}
-	info, err := store.StreamInfo(source.Stream, nats.Context(ctx))
+	data := pageData{}
+	info, err := store.StreamInfo(streamName, nats.Context(ctx))
 	if errors.Is(err, nats.ErrStreamNotFound) {
 		return data, nil // nothing was published yet
 	}
@@ -241,7 +209,7 @@ func readPage(
 
 	for len(data.Articles) < pageSize && next > first {
 		low := max(first, next-min(next, pageSize))
-		window, err := readWindow(ctx, store, source, low, next)
+		window, err := readWindow(ctx, store, low, next)
 		if err != nil {
 			return pageData{}, err
 		}
@@ -254,7 +222,7 @@ func readPage(
 	slog.InfoContext(
 		ctx,
 		"Page read",
-		"stream", source.Stream,
+		"stream", streamName,
 		"before", before,
 		"messages", len(data.Articles),
 		"read-duration-ms", time.Since(start).Milliseconds(),
@@ -280,7 +248,6 @@ func olderCursor(
 func readWindow(
 	ctx context.Context,
 	store messageStore,
-	source feed,
 	low uint64,
 	high uint64,
 ) ([]article, error) {
@@ -290,16 +257,15 @@ func readWindow(
 	var reads sync.WaitGroup
 	for i := range messages {
 		reads.Go(func() {
-			messages[i], failures[i] = store.GetMsg(source.Stream, high-1-uint64(i), nats.Context(ctx))
+			messages[i], failures[i] = store.GetMsg(streamName, high-1-uint64(i), nats.Context(ctx))
 		})
 	}
 	reads.Wait()
 
-	return toArticles(source, messages, failures)
+	return toArticles(messages, failures)
 }
 
 func toArticles(
-	source feed,
 	messages []*nats.RawStreamMsg,
 	failures []error,
 ) ([]article, error) {
@@ -311,38 +277,26 @@ func toArticles(
 		if failures[i] != nil {
 			return nil, failures[i]
 		}
-		articles = append(articles, toArticle(source, message))
+		articles = append(articles, toArticle(message))
 	}
 	return articles, nil
 }
 
-func toArticle(
-	source feed,
-	message *nats.RawStreamMsg,
-) article {
+func toArticle(message *nats.RawStreamMsg) article {
 	result := article{
-		Seq:    message.Sequence,
-		Queued: message.Time.UTC(),
+		Seq:   message.Sequence,
+		Saved: message.Time.UTC(),
 	}
-	if err := source.decode(message.Data, &result); err != nil {
-		slog.Warn("Undecodable message", "stream", source.Stream, "seq", message.Sequence, "error", err)
+	if err := decodeBookmark(message.Data, &result); err != nil {
+		slog.Warn("Undecodable message", "stream", streamName, "seq", message.Sequence, "error", err)
 		result.Undecodable = string(message.Data)
 		return result
 	}
-	result.Published = formatPublished(result.News.DatePublished)
+	result.Published = formatPublished(
+		result.News.DatePublished,
+		time.Now().Year(),
+	)
 	return result
-}
-
-func decodeNews(
-	data []byte,
-	result *article,
-) error {
-	if err := json.Unmarshal(data, &result.News); err != nil {
-		return err
-	}
-	result.URL = result.News.URL
-	result.ReadID = result.News.URL
-	return nil
 }
 
 func decodeBookmark(
@@ -379,11 +333,25 @@ func markdownLine(text string) (template.HTML, error) {
 }
 
 // formatPublished keeps the value as it is if it is in none of the known formats.
-func formatPublished(published string) string {
+func formatPublished(
+	published string,
+	currentYear int,
+) string {
 	for _, layout := range []string{time.RFC3339, time.DateOnly} {
 		if date, err := time.Parse(layout, published); err == nil {
-			return date.Format("2 Jan 2006")
+			return formatDate(date, currentYear)
 		}
 	}
 	return published
+}
+
+// formatDate leaves out the current year.
+func formatDate(
+	date time.Time,
+	currentYear int,
+) string {
+	if date.Year() == currentYear {
+		return date.Format("2 Jan")
+	}
+	return date.Format("2 Jan 2006")
 }

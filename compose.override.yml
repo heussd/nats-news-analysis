@@ -52,9 +52,3 @@ services:
             <<: *build
             context: python/.
             target: news-indexer
-    message-browser:
-        build:
-            <<: *build
-            context: golang/.
-            args:
-                - MAIN=message-browser

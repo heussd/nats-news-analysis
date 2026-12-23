@@ -30,6 +30,7 @@ jobs:
                           - 'golang/**'
                           - 'compose.yml'
                           - 'compose.override.yml'
+                          - 'compose.machine.yml'
                       python:
                           - 'python/**'
                           - 'compose.yml'
@@ -67,6 +68,7 @@ jobs:
                   files: |
                       compose.yml
                       compose.override.yml
+                      compose.machine.yml
                   targets: |
                       feed-feeder
                       article-feeder

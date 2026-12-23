@@ -12,5 +12,6 @@
 - Do not implement anything before the user confirms the proposal
 - Read-only tools must not import `golang/internal/nats`: its `init` creates and updates streams
 - The message browser keeps no state on the server or in NATS; browser `localStorage` is allowed
+- The message browser takes tags only from the NATS message (`keywords`); no other source
 - In dashboards, always label NATS consumers with their stream: `<stream>/<consumer>` (many consumers are named `default`)
 - MUST use apple container. services in `compose.machine.yml` are in a container machine `news-analysis`. Other services mentioned in `compose.yml` are standalone container services.

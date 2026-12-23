@@ -103,7 +103,7 @@ func TestPagesRunFromLatestToOldest(t *testing.T) {
 	}
 
 	for _, c := range cases {
-		data, err := readPage(t.Context(), store, newsFeed, c.before)
+		data, err := readPage(t.Context(), store, c.before)
 		require.NoError(t, err)
 		assert.Equal(t, c.expected, sequences(data), "before=%d", c.before)
 		assert.Equal(t, c.nextBefore, data.Before, "before=%d", c.before)
@@ -116,7 +116,7 @@ func TestDeletedMessagesDoNotShortenThePage(t *testing.T) {
 		delete(store.payloads, seq)
 	}
 
-	data, err := readPage(t.Context(), store, newsFeed, 0)
+	data, err := readPage(t.Context(), store, 0)
 
 	require.NoError(t, err)
 	expected := append(descending(200, 181), descending(90, 61)...)
@@ -129,7 +129,7 @@ func TestEmptyStreams(t *testing.T) {
 	purged := fakeStore{first: 8, last: 7}
 
 	for _, store := range []fakeStore{neverUsed, purged} {
-		data, err := readPage(t.Context(), store, newsFeed, 0)
+		data, err := readPage(t.Context(), store, 0)
 
 		require.NoError(t, err)
 		assert.Empty(t, data.Articles)
@@ -149,15 +149,17 @@ func get(
 func TestPageShowsNewsFieldsEscaped(t *testing.T) {
 	store := storeWith(1, 1)
 	store.payloads[1] = `{
-		"title": "<script>alert(1)</script>",
-		"description": "Teaser",
-		"site": "Example",
-		"domain": "example.com",
-		"language": "en",
-		"published": "2026-12-21T16:26:21+00:00",
-		"author": "Jane Doe",
-		"wordCount": 42,
-		"url": "javascript:alert(2)"
+		"url": "javascript:alert(2)",
+		"news": {
+			"title": "<script>alert(1)</script>",
+			"description": "Teaser",
+			"site": "Example",
+			"domain": "example.com",
+			"language": "en",
+			"published": "2001-12-21T16:26:21+00:00",
+			"author": "Jane Doe",
+			"wordCount": 42
+		}
 	}`
 
 	body := get(store, "/").Body.String()
@@ -165,33 +167,73 @@ func TestPageShowsNewsFieldsEscaped(t *testing.T) {
 	assert.NotContains(t, body, "<script>alert")
 	assert.NotContains(t, body, `href="javascript:`)
 	for _, expected := range []string{
+		"<title>Timm’s Daily Digest</title>",
 		"&lt;script&gt;",
 		"Teaser",
-		"Example · en",
-		"published 21 Dec 2026",
-		"queued 22 Dec 2026, 09:30 UTC",
-		"Read on example.com",
-		"Jane Doe",
-		"42 words",
+		`<span class="source">Example</span>`,
+		`<span class="meta">Jane Doe</span>`,
+		`<span class="meta" title="Saved 22 Dec 2026, 09:30 UTC">21 Dec 2001</span>`,
+		`data-saved="2026-12-22T09:30:00Z"`,
 	} {
 		assert.Contains(t, body, expected)
 	}
+	assert.NotContains(t, body, "Read on")
+	assert.NotContains(t, body, "42 words")
 }
 
 func TestPageOmitsMissingFieldsAndKeepsUnknownDates(t *testing.T) {
 	store := storeWith(1, 3)
 	store.payloads[1] = `{"url":"https://example.com/untitled"}`
-	store.payloads[2] = `{"title":"dated","published":"Dec 21, 2026"}`
+	store.payloads[2] = `{"news":{"title":"dated","published":"Dec 21, 2026"}}`
 	store.payloads[3] = `not json`
 
 	body := get(store, "/").Body.String()
 
 	assert.Contains(t, body, ">https://example.com/untitled</a>")
-	assert.Contains(t, body, "published Dec 21, 2026")
+	assert.Contains(t, body, ">Dec 21, 2026</span>")
 	assert.Contains(t, body, "<pre>not json</pre>")
 	assert.NotContains(t, body, `class="summary"`)
-	assert.NotContains(t, body, "words</li>")
+	assert.NotContains(t, body, `class="foot-tags"`)
+	assert.NotContains(t, body, `class="model"`)
+	assert.NotContains(t, body, `class="raindrop"`)
 	assert.NotContains(t, body, "Older")
+}
+
+func TestPublishedDatesLeaveOutTheCurrentYear(t *testing.T) {
+	for published, expected := range map[string]string{
+		"2026-12-21T16:26:21+00:00": "21 Dec",
+		"2025-11-20":                "20 Nov 2025",
+		"Dec 21, 2026":              "Dec 21, 2026",
+		"":                          "",
+	} {
+		assert.Equal(t, expected, formatPublished(published, 2026), "published=%q", published)
+	}
+}
+
+func TestTagsAreTheKeywordsOfTheMessageUnchanged(t *testing.T) {
+	store := storeWith(1, 1)
+	store.payloads[1] = `{
+		"url": "https://example.com/saved",
+		"keywords": [{"Text": "# Like Model"}, {"Text": "Society"}, {"Text": "Society"}]
+	}`
+
+	body := get(store, "/").Body.String()
+
+	assert.Contains(t, body, "<li># Like Model</li><li>Society</li><li>Society</li>")
+}
+
+func TestOnlyTheLastPageSaysCaughtUp(t *testing.T) {
+	store := storeWith(1, 60)
+
+	assert.NotContains(t, get(store, "/").Body.String(), `class="caught-up"`)
+	assert.Contains(t, get(store, "/?before=11").Body.String(), `class="caught-up"`)
+}
+
+func TestFormerBookmarksPathRedirects(t *testing.T) {
+	response := get(storeWith(1, 1), "/bookmarks")
+
+	assert.Equal(t, http.StatusMovedPermanently, response.Code)
+	assert.Equal(t, "/", response.Header().Get("Location"))
 }
 
 func TestBookmarksShowAnalysisKeywordsAndRaindropLink(t *testing.T) {
@@ -214,22 +256,25 @@ func TestBookmarksShowAnalysisKeywordsAndRaindropLink(t *testing.T) {
 	}`
 	store.payloads[59] = `{"url":"https://example.com/plain","news":{"description":"Own teaser"}}`
 
-	body := get(store, "/bookmarks").Body.String()
+	body := get(store, "/").Body.String()
 
 	for _, expected := range []string{
-		"Act · Opinion · example.com",
+		`<span class="verdict Act">Act</span>`,
+		`<span class="source">example.com</span>`,
+		`<span class="meta">Opinion</span>`,
 		"A <strong>bold</strong> claim</a></h2>",
 		"Short summary",
 		"<li>First <strong>takeaway</strong></li>",
 		"Sceptical view",
-		"<pre>Check the &lt;config&gt;</pre>",
+		`<p class="prompt">Check the &lt;config&gt;</p>`,
 		"Own teaser",
-		"golang",
-		"some-model",
+		"<li>golang</li>",
+		`<button type="button" class="name" disabled>some-model</button>`,
+		`<button type="button" value="0" aria-label="some-model" aria-current="true" disabled></button>`,
 		`href="https://example.com/saved"`,
 		`href="https://app.raindrop.io/my/0/item/4711/edit"`,
 		`data-id="raindrop:4711"`,
-		`href="/bookmarks?before=11"`,
+		`href="/?before=11"`,
 	} {
 		assert.Contains(t, body, expected)
 	}
@@ -237,10 +282,9 @@ func TestBookmarksShowAnalysisKeywordsAndRaindropLink(t *testing.T) {
 	assert.NotContains(t, body, "item/0/edit")
 	assert.NotContains(t, body, "<script>alert")
 	assert.NotContains(t, body, `href="javascript:`)
-	// Only the analysed bookmark has side boxes.
+	// Only the analysed bookmark has side boxes and a model.
 	assert.Equal(t, 1, strings.Count(body, "<aside"))
-	// One analysis leaves nothing to switch between.
-	assert.NotContains(t, body, `class="models"`)
+	assert.Equal(t, 1, strings.Count(body, `class="model"`))
 }
 
 func TestBookmarksOfferOneViewPerModel(t *testing.T) {
@@ -254,24 +298,23 @@ func TestBookmarksOfferOneViewPerModel(t *testing.T) {
 		]
 	}`
 
-	body := get(store, "/bookmarks").Body.String()
+	body := get(store, "/").Body.String()
 
 	for _, expected := range []string{
-		`value="0" checked autocomplete="off">first-model</label>`,
-		`value="1" autocomplete="off">second-model</label>`,
+		`<button type="button" class="name" title="Show the next model">first-model</button>`,
+		`<button type="button" value="0" aria-label="first-model" aria-current="true"></button>`,
+		`<button type="button" value="1" aria-label="second-model"></button>`,
 		`<div data-analysis="0">`,
 		`<div data-analysis="1" hidden>`,
 		`<aside data-analysis="0">`,
 		`<aside data-analysis="1" hidden>`,
-		"Act · Opinion · example.com",
-		"Skip · News report · example.com",
+		`<span class="verdict Act">Act</span>`,
+		`<span class="verdict Skip">Skip</span>`,
 		"First view",
 		"Second view",
 	} {
 		assert.Contains(t, body, expected)
 	}
-	// The buttons name the models, so the footer does not repeat them.
-	assert.NotContains(t, body, `<li title="first-model">`)
 }
 
 func TestBookmarksWithoutUsableAnalysisShowTheNews(t *testing.T) {
@@ -287,7 +330,7 @@ func TestBookmarksWithoutUsableAnalysisShowTheNews(t *testing.T) {
 		"ai": [{"model_identifier": "some-model", "headline": "Skip", "summary": "Skip"}]
 	}`
 
-	body := get(store, "/bookmarks").Body.String()
+	body := get(store, "/").Body.String()
 
 	for _, expected := range []string{
 		"Unanalysed story</a></h2>",
@@ -302,10 +345,11 @@ func TestBookmarksWithoutUsableAnalysisShowTheNews(t *testing.T) {
 }
 
 func TestMissingStreamShowsAnEmptyPage(t *testing.T) {
-	response := get(fakeStore{missing: true}, "/bookmarks")
+	response := get(fakeStore{missing: true}, "/")
 
 	assert.Equal(t, http.StatusOK, response.Code)
 	assert.Contains(t, response.Body.String(), "No messages.")
+	assert.NotContains(t, response.Body.String(), `class="caught-up"`)
 }
 
 func TestRejectsInvalidCursor(t *testing.T) {
