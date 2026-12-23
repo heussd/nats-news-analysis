@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"fmt"
+	"log/slog"
 	"net/url"
 	"os"
 	"os/signal"
@@ -47,11 +47,11 @@ func main() {
 
 			u, err := url.ParseRequestURI(stripped)
 			if err != nil || u.Scheme == "" || u.Host == "" {
-				println("invalid url:", stripped)
+				slog.WarnContext(ctx, "Invalid url", "url", stripped)
 				continue
 			}
 
-			fmt.Printf("Publishing url %s\n", u.String())
+			slog.InfoContext(ctx, "Publishing url", "url", u.String())
 			// ctx carries no span: every feed URL starts its own trace.
 			if _, err = nats.Publish(
 				ctx,
@@ -67,7 +67,7 @@ func main() {
 			}
 		}
 
-		fmt.Printf("Waiting for %s\n", waitTime)
+		slog.InfoContext(ctx, "Waiting", "duration", waitTime)
 		select {
 		case <-time.After(waitTime):
 		case <-ctx.Done():

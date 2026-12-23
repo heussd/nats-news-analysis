@@ -23,12 +23,6 @@ services:
             context: golang/.
             args:
                 - MAIN=news-feeder
-    n-gram-analysis:
-        build:
-            <<: *build
-            context: golang/.
-            args:
-                - MAIN=n-gram-analysis
     keyword-matcher:
         build:
             <<: *build
@@ -47,3 +41,20 @@ services:
             context: golang/.
             args:
                 - MAIN=raindrop-integration
+    match-enhancer:
+        build:
+            <<: *build
+            context: golang/.
+            args:
+                - MAIN=match-enhancer
+    news-indexer:
+        build:
+            <<: *build
+            context: python/.
+            target: news-indexer
+    message-browser:
+        build:
+            <<: *build
+            context: golang/.
+            args:
+                - MAIN=message-browser

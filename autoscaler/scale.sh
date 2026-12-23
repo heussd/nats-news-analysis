@@ -6,7 +6,8 @@
 # Usage: autoscaler/scale.sh <service> <replicas>
 #        autoscaler/scale.sh <service> pull     (updates the service's image)
 #   service: keyword-matcher | news-indexer | like-model-server | like-model-matcher
-#            | defuddle | news-feeder
+#            | defuddle | news-feeder | article-feeder | match-enhancer | feed-feeder
+#            | raindrop-integration
 #
 # HTTP backends (like-model-server, defuddle) sit behind an nginx load balancer named
 # <backend>-loadbalancer, which their clients (like-model-matcher, news-feeder) call.
@@ -19,7 +20,9 @@ service="${1:?usage: $0 <service> <replicas|pull>}"
 replicas="${2:?usage: $0 <service> <replicas|pull>}"
 
 cd "$(dirname "$0")/.."
-source .env # KEYWORDS_FILE_URL, OLLAMA_HOST
+source .env # KEYWORDS_FILE_URL, OLLAMA_HOST, URLS_URL, RAINDROP_*
+# Exported, so `--env` can pass it on without showing it in the process list.
+export RAINDROP_ACCESS_TOKEN
 
 image_prefix="ghcr.io/heussd/nats-news-analysis"
 machine_ip="$(container machine inspect news-analysis | jq -r '.[0].ipAddress')"
@@ -34,7 +37,7 @@ ip_of() {
 
 image_of() {
     case "$1" in
-    keyword-matcher | news-indexer | like-model-matcher | news-feeder) echo "$image_prefix/$1:latest" ;;
+    keyword-matcher | news-indexer | like-model-matcher | news-feeder | article-feeder | match-enhancer | feed-feeder | raindrop-integration) echo "$image_prefix/$1:latest" ;;
     like-model-server) echo "ghcr.io/heussd/like-model-server:latest" ;;
     defuddle) echo "ghcr.io/heussd/defuddle-server:latest" ;;
     esac
@@ -55,7 +58,6 @@ run_keyword_matcher() {
         --env "KEYWORDS_FILE_URL=$KEYWORDS_FILE_URL" \
         --env "NATS_SUBSCRIBE_SUBJECT=news.*" \
         --env "NATS_CONSUMER=default" \
-        --env "NATS_PUBLISH_SUBJECT=match-urls" \
         "$(image_of keyword-matcher)"
 }
 
@@ -82,9 +84,18 @@ run_like_model_matcher() {
         --env "NATS_URL=$nats_url" \
         --env "OTEL_EXPORTER_OTLP_ENDPOINT=$otlp_endpoint" \
         --env "NATS_SUBSCRIBE_SUBJECT=news.*" \
-        --env "NATS_PUBLISH_SUBJECT=match-urls" \
         --env "LIKE_MODEL_SERVER=http://$(ip_of like-model-server-loadbalancer)" \
         "$(image_of like-model-matcher)"
+}
+
+run_match_enhancer() {
+    container run "$@" \
+        --memory 200M \
+        --env "NATS_URL=$nats_url" \
+        --env "OTEL_EXPORTER_OTLP_ENDPOINT=$otlp_endpoint" \
+        --env "OLLAMA_HOST=$OLLAMA_HOST" \
+        --env "OLLAMA_MODELS=${OLLAMA_MODELS:-}" \
+        "$(image_of match-enhancer)"
 }
 
 run_defuddle() {
@@ -92,6 +103,33 @@ run_defuddle() {
         --memory 1G \
         --env "ALLOW_PRIVATE_NETWORKS=false" \
         "$(image_of defuddle)"
+}
+
+run_article_feeder() {
+    container run "$@" \
+        --memory 200M \
+        --env "NATS_URL=$nats_url" \
+        --env "OTEL_EXPORTER_OTLP_ENDPOINT=$otlp_endpoint" \
+        "$(image_of article-feeder)"
+}
+
+run_feed_feeder() {
+    container run "$@" \
+        --memory 200M \
+        --env "NATS_URL=$nats_url" \
+        --env "OTEL_EXPORTER_OTLP_ENDPOINT=$otlp_endpoint" \
+        --env "URLS_URL=$URLS_URL" \
+        "$(image_of feed-feeder)"
+}
+
+run_raindrop_integration() {
+    container run "$@" \
+        --memory 200M \
+        --env "NATS_URL=$nats_url" \
+        --env "OTEL_EXPORTER_OTLP_ENDPOINT=$otlp_endpoint" \
+        --env "RAINDROP_COLLECTION=$RAINDROP_COLLECTION" \
+        --env RAINDROP_ACCESS_TOKEN \
+        "$(image_of raindrop-integration)"
 }
 
 run_news_feeder() {
@@ -170,9 +208,15 @@ fi
 
 running="$(container list --quiet --label "service=$service")"
 
+# Ends the log follower which autoscale.sh runs for some services.
+stop_log_follower() {
+    pkill -f "container logs --follow $1\$" || true
+}
+
 for ((index = 1; index <= replicas; index++)); do
     name="$service-$index"
     if ! grep --quiet --line-regexp "$name" <<<"$running"; then
+        stop_log_follower "$name"
         "$run_replica" \
             --detach \
             --rm \
@@ -186,6 +230,7 @@ done
 for name in $running; do
     if ((${name##*-} > replicas)); then
         container stop "$name" >/dev/null
+        stop_log_follower "$name"
     fi
 done
 

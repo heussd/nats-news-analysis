@@ -1,24 +1,30 @@
-// Package tracing sets up OpenTelemetry tracing (OTLP/HTTP export) and provides
-// small helpers shared by all services.
+// Package tracing sets up OpenTelemetry tracing and logging (OTLP/HTTP export)
+// and provides small helpers shared by all services.
 //
-// Export is only enabled when OTEL_EXPORTER_OTLP_ENDPOINT (or
-// OTEL_EXPORTER_OTLP_TRACES_ENDPOINT) is set; otherwise spans are no-ops, but
-// trace context is still propagated through NATS headers.
+// Spans are only exported when OTEL_EXPORTER_OTLP_ENDPOINT (or
+// OTEL_EXPORTER_OTLP_TRACES_ENDPOINT) is set; otherwise they are no-ops, but
+// trace context is still propagated through NATS headers. Likewise, slog
+// records go to stdout and, with OTEL_EXPORTER_OTLP_ENDPOINT (or
+// OTEL_EXPORTER_OTLP_LOGS_ENDPOINT) set, also via OTLP, carrying the trace
+// context of the ctx passed to slog's *Context functions.
 package tracing
 
 import (
 	"context"
-	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"time"
 
+	"go.opentelemetry.io/contrib/bridges/otelslog"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
 	"go.opentelemetry.io/otel/propagation"
+	sdklog "go.opentelemetry.io/otel/sdk/log"
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
@@ -32,21 +38,43 @@ func init() {
 	))
 }
 
-// Init configures the global tracer provider. serviceName is used unless
-// OTEL_SERVICE_NAME overrides it. The returned function flushes pending spans.
+// Init configures the global tracer provider and the default slog logger.
+// serviceName is used unless OTEL_SERVICE_NAME overrides it. The returned
+// function flushes pending spans and log records.
 func Init(serviceName string) (shutdown func()) {
-	noop := func() {}
-	if os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") == "" && os.Getenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT") == "" {
-		return noop
-	}
+	stdout := slog.NewJSONHandler(os.Stdout, nil)
+	slog.SetDefault(slog.New(stdout))
 
 	ctx := context.Background()
-	exporter, err := otlptracehttp.New(ctx) // endpoint etc. are read from OTEL_* env vars
-	if err != nil {
-		fmt.Printf("tracing disabled, cannot create OTLP exporter: %v\n", err)
-		return noop
+	res := newResource(ctx, serviceName)
+	shutdownTracing := initTracing(ctx, res)
+	loggerProvider := newLoggerProvider(ctx, res)
+	if loggerProvider == nil {
+		return shutdownTracing
 	}
 
+	slog.SetDefault(slog.New(slog.NewMultiHandler(
+		stdout,
+		otelslog.NewHandler(
+			serviceName,
+			otelslog.WithLoggerProvider(loggerProvider),
+		),
+	)))
+	slog.Info("Logging via OTLP enabled")
+
+	return func() {
+		shutdownTracing()
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = loggerProvider.Shutdown(ctx)
+	}
+}
+
+func exportEnabled(signalEndpointVariable string) bool {
+	return os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") != "" || os.Getenv(signalEndpointVariable) != ""
+}
+
+func newResource(ctx context.Context, serviceName string) *resource.Resource {
 	res, err := resource.New(ctx,
 		resource.WithAttributes(attribute.String("service.name", serviceName)),
 		resource.WithFromEnv(), // OTEL_SERVICE_NAME, OTEL_RESOURCE_ATTRIBUTES
@@ -54,7 +82,21 @@ func Init(serviceName string) (shutdown func()) {
 		resource.WithHost(),
 	)
 	if err != nil {
-		fmt.Printf("tracing: incomplete resource: %v\n", err)
+		slog.Warn("Incomplete telemetry resource", "error", err)
+	}
+	return res
+}
+
+func initTracing(ctx context.Context, res *resource.Resource) (shutdown func()) {
+	noop := func() {}
+	if !exportEnabled("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT") {
+		return noop
+	}
+
+	exporter, err := otlptracehttp.New(ctx) // endpoint etc. are read from OTEL_* env vars
+	if err != nil {
+		slog.Error("Tracing disabled, cannot create OTLP exporter", "error", err)
+		return noop
 	}
 
 	tp := sdktrace.NewTracerProvider(
@@ -64,12 +106,30 @@ func Init(serviceName string) (shutdown func()) {
 	)
 	otel.SetTracerProvider(tp)
 
-	fmt.Printf("Tracing enabled for %s\n", serviceName)
+	slog.Info("Tracing enabled")
 	return func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_ = tp.Shutdown(ctx)
 	}
+}
+
+// newLoggerProvider returns nil if logs are not exported.
+func newLoggerProvider(ctx context.Context, res *resource.Resource) *sdklog.LoggerProvider {
+	if !exportEnabled("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT") {
+		return nil
+	}
+
+	exporter, err := otlploghttp.New(ctx) // endpoint etc. are read from OTEL_* env vars
+	if err != nil {
+		slog.Error("OTLP logging disabled, cannot create exporter", "error", err)
+		return nil
+	}
+
+	return sdklog.NewLoggerProvider(
+		sdklog.WithProcessor(sdklog.NewBatchProcessor(exporter)),
+		sdklog.WithResource(res),
+	)
 }
 
 // Transport wraps base (or http.DefaultTransport if nil) so that outgoing
@@ -86,14 +146,6 @@ func Transport(base http.RoundTripper, peer string) http.RoundTripper {
 		}),
 		otelhttp.WithSpanOptions(trace.WithAttributes(attribute.String("peer.service", peer))),
 	)
-}
-
-// TraceID returns the trace ID of the span in ctx, or "" if there is none.
-func TraceID(ctx context.Context) string {
-	if sc := trace.SpanContextFromContext(ctx); sc.HasTraceID() {
-		return sc.TraceID().String()
-	}
-	return ""
 }
 
 // Error records err on the span in ctx and marks the span as failed.

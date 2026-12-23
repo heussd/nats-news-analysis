@@ -11,8 +11,6 @@ services:
         profiles: [ "disabled" ]
     raindrop-integration:
         profiles: [ "disabled" ]
-    n-gram-analysis:
-        profiles: [ "disabled" ]
     like-model-server:
         profiles: [ "disabled" ]
     news-indexer:

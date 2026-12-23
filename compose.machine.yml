@@ -1,0 +1,19 @@
+services:
+    nats-server:
+        image: docker.io/nats:2.15
+        restart: always
+        ports:
+            - '4222:4222' # 4222 is for clients.
+            - '8222:8222' # 8222 is an HTTP management port for information reporting.
+            - '6222:6222' # 6222 is a routing port for clustering.
+        volumes:
+            - './_storage/nats/:/data'
+        command: '--jetstream --http_port 8222 --store_dir /data'
+    qdrant:
+        image: docker.io/qdrant/qdrant:latest
+        restart: always
+        ports:
+            - '6333:6333' # 6333 is the REST API and web UI (/dashboard).
+            - '6334:6334' # 6334 is the gRPC API.
+        volumes:
+            - './_storage/qdrant/:/qdrant/storage'

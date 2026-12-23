@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -36,7 +37,7 @@ func GetEnv(key, fallback string) string {
 	if !exists {
 		value = fallback
 	}
-	fmt.Println(key, "=", value)
+	slog.Info("Environment", key, value)
 	return value
 }
 

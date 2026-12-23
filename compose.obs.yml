@@ -1,339 +1,352 @@
-# Observability add-on. Usage:
-#   docker compose -f compose.yml -f compose.obs.yml up -d
+# Observability add-on, included by compose.machine.yml. Usage:
+#   docker compose -f compose.machine.yml up -d
 # Grafana: http://localhost:3000  |  Alloy UI: http://localhost:12345
 #
-# Alloy collects logs of all containers (via Docker socket) -> Loki,
+# Alloy collects logs of all containers (via Docker socket) -> Loki, except those
+# labelled logs=otlp, which push their logs via OTLP instead,
 # scrapes NATS (via nats-exporter), Qdrant (/metrics) + container metrics (cAdvisor) -> Prometheus,
-# and receives OTLP traces from the Go and Python services -> Tempo.
+# and receives OTLP traces (-> Tempo) and logs (-> Loki) from the Go and Python services.
 # Tempo derives a service graph + span metrics and writes them to Prometheus.
 
 x-otel: &otel
-    environment:
-        OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
+  environment:
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
+  labels:
+    logs: otlp
 
 services:
-    # Enable trace export for the Go services (see golang/internal/tracing).
-    feed-feeder: *otel
-    article-feeder: *otel
-    news-feeder: *otel
-    keyword-matcher: *otel
-    like-model-matcher: *otel
-    raindrop-integration: *otel
-    n-gram-analysis: *otel
 
-    alloy:
-        image: grafana/alloy:v1.23.0
-        restart: always
-        command: run --server.http.listen-addr=0.0.0.0:12345 /etc/alloy/config.alloy
-        configs:
-            - source: alloy
-              target: /etc/alloy/config.alloy
-        volumes:
-            - /var/run/docker.sock:/var/run/docker.sock:ro
-            # cAdvisor needs host views
-            - /:/rootfs:ro
-            - /sys:/sys:ro
-            - /var/lib/docker/:/var/lib/docker:ro
-            # Docker 29 stores images in containerd; cAdvisor resolves container layers through it
-            - /run/containerd/containerd.sock:/run/containerd/containerd.sock:ro
-        privileged: true
-        ports:
-            - '12345:12345'
-            - '4318:4318' # OTLP/HTTP for services running outside this stack (autoscaler/)
-        depends_on:
-            - loki
-            - prometheus
-            - tempo
+  alloy:
+    image: grafana/alloy:v1.23.0
+    restart: always
+    command: run --server.http.listen-addr=0.0.0.0:12345 /etc/alloy/config.alloy
+    configs:
+      - source: alloy
+        target: /etc/alloy/config.alloy
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # cAdvisor needs host views
+      - /:/rootfs:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      # Docker 29 stores images in containerd; cAdvisor resolves container layers through it
+      - /run/containerd/containerd.sock:/run/containerd/containerd.sock:ro
+    privileged: true
+    ports:
+      - '12345:12345'
+      - '4318:4318' # OTLP/HTTP for services running outside this stack (autoscaler/)
+    depends_on:
+      - loki
+      - prometheus
+      - tempo
 
-    loki:
-        image: grafana/loki:3.5.0
-        restart: always
-        command: -config.file=/etc/loki/local-config.yaml
-        volumes:
-            - loki-data:/loki
+  loki:
+    image: grafana/loki:3.5.12
+    restart: always
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - loki-data:/loki
 
-    tempo:
-        image: grafana/tempo:2.8.2
-        restart: always
-        command: -config.file=/etc/tempo/tempo.yaml
-        configs:
-            - source: tempo
-              target: /etc/tempo/tempo.yaml
-        volumes:
-            - tempo-data:/var/tempo
+  tempo:
+    image: grafana/tempo:2.8.2
+    restart: always
+    command: -config.file=/etc/tempo/tempo.yaml
+    configs:
+      - source: tempo
+        target: /etc/tempo/tempo.yaml
+    volumes:
+      - tempo-data:/var/tempo
 
-    prometheus:
-        image: prom/prometheus:v3.5.0
-        restart: always
-        command:
-            - --config.file=/etc/prometheus/prometheus.yml
-            - --storage.tsdb.path=/prometheus
-            - --web.enable-remote-write-receiver
-            - --enable-feature=exemplar-storage
-        volumes:
-            - prometheus-data:/prometheus
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: always
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-remote-write-receiver
+      - --enable-feature=exemplar-storage
+    volumes:
+      - prometheus-data:/prometheus
 
-    nats-exporter:
-        image: natsio/prometheus-nats-exporter:latest
-        restart: always
-        command: ['-varz', '-connz', '-subz', '-jsz=all', 'http://nats-server:8222']
-        depends_on:
-            - nats-server
+  nats-exporter:
+    image: natsio/prometheus-nats-exporter:latest
+    restart: always
+    command: [ '-varz', '-connz', '-subz', '-jsz=all', 'http://nats-server:8222' ]
+    depends_on:
+      - nats-server
 
-    grafana:
-        image: grafana/grafana:12.1.0
-        restart: always
-        configs:
-            - source: grafana-datasources
-              target: /etc/grafana/provisioning/datasources/datasources.yaml
-            - source: grafana-dashboards
-              target: /etc/grafana/provisioning/dashboards/dashboards.yaml
-        volumes:
-            - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
-        environment:
-            - GF_AUTH_ANONYMOUS_ENABLED=true
-            - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
-            - GF_AUTH_DISABLE_LOGIN_FORM=true
-            - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/var/lib/grafana/dashboards/overview.json
-        ports:
-            - '3000:3000'
+  grafana:
+    image: grafana/grafana:12.1.0
+    restart: always
+    configs:
+      - source: grafana-datasources
+        target: /etc/grafana/provisioning/datasources/datasources.yaml
+      - source: grafana-dashboards
+        target: /etc/grafana/provisioning/dashboards/dashboards.yaml
+    volumes:
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    environment:
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+      - GF_AUTH_DISABLE_LOGIN_FORM=true
+      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/var/lib/grafana/dashboards/overview.json
+    ports:
+      - '3000:3000'
 
 configs:
-    alloy:
-        content: |
-            discovery.docker "containers" {
-              host = "unix:///var/run/docker.sock"
-            }
+  alloy:
+    content: |
+      discovery.docker "containers" {
+        host = "unix:///var/run/docker.sock"
+      }
 
-            discovery.relabel "containers" {
-              targets = []
-              rule {
-                source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
-                target_label  = "service"
-              }
-              rule {
-                source_labels = ["__meta_docker_container_name"]
-                regex         = "/(.*)"
-                target_label  = "container"
-              }
-            }
+      discovery.relabel "containers" {
+        targets = []
+        // Their logs arrive via OTLP; reading stdout too would duplicate them.
+        rule {
+          source_labels = ["__meta_docker_container_label_logs"]
+          regex         = "otlp"
+          action        = "drop"
+        }
+        rule {
+          source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+          target_label  = "service"
+        }
+        rule {
+          source_labels = ["__meta_docker_container_name"]
+          regex         = "/(.*)"
+          target_label  = "container"
+        }
+      }
 
-            loki.source.docker "containers" {
-              host          = "unix:///var/run/docker.sock"
-              targets       = discovery.docker.containers.targets
-              relabel_rules = discovery.relabel.containers.rules
-              forward_to    = [loki.write.default.receiver]
-            }
+      loki.source.docker "containers" {
+        host          = "unix:///var/run/docker.sock"
+        targets       = discovery.docker.containers.targets
+        relabel_rules = discovery.relabel.containers.rules
+        forward_to    = [loki.write.default.receiver]
+      }
 
-            loki.write "default" {
-              endpoint {
-                url = "http://loki:3100/loki/api/v1/push"
-              }
-            }
+      loki.write "default" {
+        endpoint {
+          url = "http://loki:3100/loki/api/v1/push"
+        }
+      }
 
-            prometheus.scrape "nats" {
-              targets         = [{"__address__" = "nats-exporter:7777"}]
-              scrape_interval = "5s"
-              scrape_timeout  = "4s"
-              forward_to      = [prometheus.relabel.nats_stage.receiver]
-            }
+      prometheus.scrape "nats" {
+        targets         = [{"__address__" = "nats-exporter:7777"}]
+        scrape_interval = "5s"
+        scrape_timeout  = "4s"
+        forward_to      = [prometheus.relabel.nats_stage.receiver]
+      }
 
-            // Position of each stream in the processing pipeline, to order dashboards by it.
-            prometheus.relabel "nats_stage" {
-              forward_to = [prometheus.remote_write.default.receiver]
-              rule {
-                source_labels = ["stream_name"]
-                regex         = "feed-urls"
-                target_label  = "stage"
-                replacement   = "1"
-              }
-              rule {
-                source_labels = ["stream_name"]
-                regex         = "article-urls"
-                target_label  = "stage"
-                replacement   = "2"
-              }
-              rule {
-                source_labels = ["stream_name"]
-                regex         = "news"
-                target_label  = "stage"
-                replacement   = "3"
-              }
-              rule {
-                source_labels = ["stream_name"]
-                regex         = "match-urls"
-                target_label  = "stage"
-                replacement   = "4"
-              }
-            }
+      // Position of each stream in the processing pipeline, to order dashboards by it.
+      prometheus.relabel "nats_stage" {
+        forward_to = [prometheus.remote_write.default.receiver]
+        rule {
+          source_labels = ["stream_name"]
+          regex         = "feed-urls"
+          target_label  = "stage"
+          replacement   = "1"
+        }
+        rule {
+          source_labels = ["stream_name"]
+          regex         = "article-urls"
+          target_label  = "stage"
+          replacement   = "2"
+        }
+        rule {
+          source_labels = ["stream_name"]
+          regex         = "news"
+          target_label  = "stage"
+          replacement   = "3"
+        }
+        rule {
+          source_labels = ["stream_name"]
+          regex         = "matches"
+          target_label  = "stage"
+          replacement   = "4"
+        }
+        rule {
+          source_labels = ["stream_name"]
+          regex         = "enhanced-matches"
+          target_label  = "stage"
+          replacement   = "5"
+        }
+      }
 
-            prometheus.scrape "qdrant" {
-              job_name        = "qdrant"
-              targets         = [{"__address__" = "qdrant:6333"}]
-              scrape_interval = "10s"
-              forward_to      = [prometheus.remote_write.default.receiver]
-            }
+      prometheus.scrape "qdrant" {
+        job_name        = "qdrant"
+        targets         = [{"__address__" = "qdrant:6333"}]
+        scrape_interval = "10s"
+        forward_to      = [prometheus.remote_write.default.receiver]
+      }
 
-            prometheus.exporter.cadvisor "containers" {
-              docker_host      = "unix:///var/run/docker.sock"
-              docker_only      = true
-              storage_duration = "5m"
-            }
+      prometheus.exporter.cadvisor "containers" {
+        docker_host      = "unix:///var/run/docker.sock"
+        docker_only      = true
+        storage_duration = "5m"
+      }
 
-            prometheus.scrape "cadvisor" {
-              targets         = prometheus.exporter.cadvisor.containers.targets
-              scrape_interval = "10s"
-              forward_to      = [prometheus.remote_write.default.receiver]
-            }
+      prometheus.scrape "cadvisor" {
+        targets         = prometheus.exporter.cadvisor.containers.targets
+        scrape_interval = "10s"
+        forward_to      = [prometheus.remote_write.default.receiver]
+      }
 
-            otelcol.receiver.otlp "default" {
-              grpc {
-                endpoint = "0.0.0.0:4317"
-              }
-              http {
-                endpoint = "0.0.0.0:4318"
-              }
-              output {
-                traces  = [otelcol.processor.batch.default.input]
-                logs    = [otelcol.processor.batch.default.input]
-                metrics = [otelcol.processor.batch.default.input]
-              }
-            }
+      otelcol.receiver.otlp "default" {
+        grpc {
+          endpoint = "0.0.0.0:4317"
+        }
+        http {
+          endpoint = "0.0.0.0:4318"
+        }
+        output {
+          traces  = [otelcol.processor.batch.default.input]
+          logs    = [otelcol.processor.batch.default.input]
+          metrics = [otelcol.processor.batch.default.input]
+        }
+      }
 
-            otelcol.processor.batch "default" {
-              output {
-                traces  = [otelcol.exporter.otlp.tempo.input]
-                logs    = [otelcol.exporter.otlphttp.loki.input]
-                metrics = [otelcol.exporter.prometheus.default.input]
-              }
-            }
+      otelcol.processor.batch "default" {
+        output {
+          traces  = [otelcol.exporter.otlp.tempo.input]
+          logs    = [otelcol.exporter.otlphttp.loki.input]
+          metrics = [otelcol.exporter.prometheus.default.input]
+        }
+      }
 
-            // Loki's native OTLP endpoint; service.name becomes the service_name label.
-            otelcol.exporter.otlphttp "loki" {
-              client {
-                endpoint = "http://loki:3100/otlp"
-              }
-            }
+      // Loki's native OTLP endpoint; service.name becomes the service_name label.
+      otelcol.exporter.otlphttp "loki" {
+        client {
+          endpoint = "http://loki:3100/otlp"
+        }
+      }
 
-            otelcol.exporter.prometheus "default" {
-              forward_to = [prometheus.remote_write.default.receiver]
-            }
+      otelcol.exporter.prometheus "default" {
+        forward_to = [prometheus.remote_write.default.receiver]
+      }
 
-            otelcol.exporter.otlp "tempo" {
-              client {
-                endpoint = "tempo:4317"
-                tls {
-                  insecure = true
-                }
-              }
-            }
+      otelcol.exporter.otlp "tempo" {
+        client {
+          endpoint = "tempo:4317"
+          tls {
+            insecure = true
+          }
+        }
+      }
 
-            prometheus.remote_write "default" {
-              endpoint {
-                url = "http://prometheus:9090/api/v1/write"
-              }
-            }
+      prometheus.remote_write "default" {
+        endpoint {
+          url = "http://prometheus:9090/api/v1/write"
+        }
+      }
 
-    grafana-datasources:
-        content: |
-            apiVersion: 1
-            datasources:
-              - name: Prometheus
-                uid: prometheus
-                type: prometheus
-                url: http://prometheus:9090
-                isDefault: true
-                jsonData:
-                  exemplarTraceIdDestinations:
-                    - name: traceID
-                      datasourceUid: tempo
-              - name: Loki
-                uid: loki
-                type: loki
-                url: http://loki:3100
-                jsonData:
-                  derivedFields:
-                    - name: TraceID
-                      # Go (zerolog) writes "trace_id":"…", Python (python-json-logger) "trace_id": "…".
-                      matcherRegex: '"trace_id": ?"([0-9a-f]{32})"'
-                      datasourceUid: tempo
-                      url: '$$$${__value.raw}'
-              - name: Tempo
-                uid: tempo
-                type: tempo
-                url: http://tempo:3200
-                jsonData:
-                  tracesToLogsV2:
-                    datasourceUid: loki
-                    spanStartTimeShift: -5m
-                    spanEndTimeShift: 5m
-                    filterByTraceID: true
-                    tags:
-                      - key: service.name
-                        value: service
-                  serviceMap:
-                    datasourceUid: prometheus
-                  nodeGraph:
-                    enabled: true
+  grafana-datasources:
+    content: |
+      apiVersion: 1
+      datasources:
+        - name: Prometheus
+          uid: prometheus
+          type: prometheus
+          url: http://prometheus:9090
+          isDefault: true
+          jsonData:
+            exemplarTraceIdDestinations:
+              - name: traceID
+                datasourceUid: tempo
+        - name: Loki
+          uid: loki
+          type: loki
+          url: http://loki:3100
+          jsonData:
+            derivedFields:
+              - name: TraceID
+                # Python (python-json-logger) writes "trace_id": "…" to stdout.
+                matcherRegex: '"trace_id": ?"([0-9a-f]{32})"'
+                datasourceUid: tempo
+                url: '$$$${__value.raw}'
+              - name: TraceID
+                # OTLP logs carry the trace ID as structured metadata.
+                matcherType: label
+                matcherRegex: trace_id
+                datasourceUid: tempo
+                url: '$$$${__value.raw}'
+        - name: Tempo
+          uid: tempo
+          type: tempo
+          url: http://tempo:3200
+          jsonData:
+            tracesToLogsV2:
+              datasourceUid: loki
+              spanStartTimeShift: -5m
+              spanEndTimeShift: 5m
+              filterByTraceID: true
+              tags:
+                - key: service.name
+                  value: service
+            serviceMap:
+              datasourceUid: prometheus
+            nodeGraph:
+              enabled: true
 
-    grafana-dashboards:
-        content: |
-            apiVersion: 1
-            providers:
-              - name: default
-                options:
-                  path: /var/lib/grafana/dashboards
+  grafana-dashboards:
+    content: |
+      apiVersion: 1
+      providers:
+        - name: default
+          options:
+            path: /var/lib/grafana/dashboards
 
-    tempo:
-        content: |
-            stream_over_http_enabled: true
-            server:
-              http_listen_port: 3200
-              log_level: warn
-            distributor:
-              receivers:
-                otlp:
-                  protocols:
-                    grpc:
-                      endpoint: 0.0.0.0:4317
-            ingester:
-              max_block_duration: 5m
-            compactor:
-              compaction:
-                block_retention: 72h
-            metrics_generator:
-              registry:
-                external_labels:
-                  source: tempo
-              storage:
-                path: /var/tempo/generator/wal
-                remote_write:
-                  - url: http://prometheus:9090/api/v1/write
-                    send_exemplars: true
-              traces_storage:
-                path: /var/tempo/generator/traces
-              processor:
-                local_blocks:
-                  # Keep all spans (not only server/root spans): needed for
-                  # TraceQL metrics / Grafana Traces Drilldown on our
-                  # producer/consumer/client spans.
-                  filter_server_spans: false
-                  flush_to_storage: true
-            storage:
-              trace:
-                backend: local
-                wal:
-                  path: /var/tempo/wal
-                local:
-                  path: /var/tempo/blocks
-            overrides:
-              defaults:
-                metrics_generator:
-                  processors: [service-graphs, span-metrics, local-blocks]
+  tempo:
+    content: |
+      stream_over_http_enabled: true
+      server:
+        http_listen_port: 3200
+        log_level: warn
+      distributor:
+        receivers:
+          otlp:
+            protocols:
+              grpc:
+                endpoint: 0.0.0.0:4317
+      ingester:
+        max_block_duration: 5m
+      compactor:
+        compaction:
+          block_retention: 72h
+      metrics_generator:
+        registry:
+          external_labels:
+            source: tempo
+        storage:
+          path: /var/tempo/generator/wal
+          remote_write:
+            - url: http://prometheus:9090/api/v1/write
+              send_exemplars: true
+        traces_storage:
+          path: /var/tempo/generator/traces
+        processor:
+          local_blocks:
+            # Keep all spans (not only server/root spans): needed for
+            # TraceQL metrics / Grafana Traces Drilldown on our
+            # producer/consumer/client spans.
+            filter_server_spans: false
+            flush_to_storage: true
+      storage:
+        trace:
+          backend: local
+          wal:
+            path: /var/tempo/wal
+          local:
+            path: /var/tempo/blocks
+      overrides:
+        defaults:
+          metrics_generator:
+            processors: [service-graphs, span-metrics, local-blocks]
 
 # Telemetry is disposable, so it uses Docker-managed named volumes (no host
 # permission issues for the non-root images). App data worth backing up lives in ./_storage/.
 volumes:
-    loki-data:
-    tempo-data:
-    prometheus-data:
+  loki-data:
+  tempo-data:
+  prometheus-data:

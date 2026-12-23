@@ -813,19 +813,19 @@
       "pluginVersion": "8.3.4",
       "targets": [
         {
-          "expr": "sum(rate(jetstream_consumer_num_pending{server_id=~\"$server\",stream_name=~\"$stream\",consumer_name=~\"$consumer\"}[$__rate_interval])+rate(jetstream_consumer_delivered_consumer_seq{server_id=~\"$server\",stream_name=~\"$stream\",consumer_name=~\"$consumer\"}[$__rate_interval])) by (consumer_name)",
+          "expr": "sum(rate(jetstream_consumer_num_pending{server_id=~\"$server\",stream_name=~\"$stream\",consumer_name=~\"$consumer\"}[$__rate_interval])+rate(jetstream_consumer_delivered_consumer_seq{server_id=~\"$server\",stream_name=~\"$stream\",consumer_name=~\"$consumer\"}[$__rate_interval])) by (stream_name, consumer_name)",
           "hide": false,
           "instant": false,
           "interval": "",
           "intervalFactor": 1,
-          "legendFormat": "{{consumer_name}} +",
+          "legendFormat": "{{stream_name}}/{{consumer_name}} +",
           "refId": "B"
         },
         {
-          "expr": "- sum(rate(jetstream_consumer_delivered_consumer_seq{server_id=~\"$server\",stream_name=~\"$stream\",consumer_name=~\"$consumer\",consumer_name=~\"$consumer\"}[$__rate_interval])) by (consumer_name)",
+          "expr": "- sum(rate(jetstream_consumer_delivered_consumer_seq{server_id=~\"$server\",stream_name=~\"$stream\",consumer_name=~\"$consumer\",consumer_name=~\"$consumer\"}[$__rate_interval])) by (stream_name, consumer_name)",
           "hide": false,
           "interval": "",
-          "legendFormat": "{{consumer_name}} -",
+          "legendFormat": "{{stream_name}}/{{consumer_name}} -",
           "refId": "A"
         }
       ],
@@ -904,10 +904,10 @@
       "pluginVersion": "8.3.4",
       "targets": [
         {
-          "expr": "sum(jetstream_consumer_delivered_consumer_seq{server_id=~\"$server\",stream_name=~\"$stream\",consumer_name=~\"$consumer\"}) by (consumer_name)",
+          "expr": "sum(jetstream_consumer_delivered_consumer_seq{server_id=~\"$server\",stream_name=~\"$stream\",consumer_name=~\"$consumer\"}) by (stream_name, consumer_name)",
           "hide": false,
           "interval": "",
-          "legendFormat": "{{consumer_name}}",
+          "legendFormat": "{{stream_name}}/{{consumer_name}}",
           "refId": "A"
         }
       ],
@@ -987,10 +987,10 @@
       "pluginVersion": "8.3.4",
       "targets": [
         {
-          "expr": "sum(jetstream_consumer_num_pending{server_id=~\"$server\",stream_name=~\"$stream\",consumer_name=~\"$consumer\"}) by (consumer_name)",
+          "expr": "sum(jetstream_consumer_num_pending{server_id=~\"$server\",stream_name=~\"$stream\",consumer_name=~\"$consumer\"}) by (stream_name, consumer_name)",
           "hide": false,
           "interval": "",
-          "legendFormat": "{{consumer_name}}",
+          "legendFormat": "{{stream_name}}/{{consumer_name}}",
           "refId": "A"
         }
       ],
@@ -1070,10 +1070,10 @@
       "pluginVersion": "8.3.4",
       "targets": [
         {
-          "expr": "sum(jetstream_consumer_num_ack_pending{server_id=~\"$server\",stream_name=~\"$stream\",consumer_name=~\"$consumer\"}) by (consumer_name)",
+          "expr": "sum(jetstream_consumer_num_ack_pending{server_id=~\"$server\",stream_name=~\"$stream\",consumer_name=~\"$consumer\"}) by (stream_name, consumer_name)",
           "hide": false,
           "interval": "",
-          "legendFormat": "{{consumer_name}}",
+          "legendFormat": "{{stream_name}}/{{consumer_name}}",
           "refId": "A"
         }
       ],

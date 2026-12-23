@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/heussd/nats-news-analysis/internal/model"
+	"github.com/nats-io/nats.go"
 )
 
 type NatsStreamOpts struct {
@@ -17,17 +18,19 @@ var defaultDupeWindow = time.Hour * 24 * 90
 type StreamName string
 
 const (
-	StreamNameFeedUrls    StreamName = "feed-urls"    // Feeds urls
-	StreamNameArticleUrls StreamName = "article-urls" // Articles urls from feeds
-	StreamNameNews        StreamName = "news"         // News articles extracted from article urls
-	StreamNameMatchUrls   StreamName = "match-urls"   // Urls that are matching interests
+	StreamNameFeedUrls        StreamName = "feed-urls"        // Feeds urls
+	StreamNameArticleUrls     StreamName = "article-urls"     // Articles urls from feeds
+	StreamNameNews            StreamName = "news"             // News articles extracted from article urls
+	StreamNameMatches         StreamName = "matches"          // News that match certain criteria
+	StreamNameEnhancedMatches StreamName = "enhanced-matches" // Matches with AI-generated additions
+	StreamNameBookmarks       StreamName = "bookmarks"        // Bookmarked articles
 )
 
 var StreamConfigs = map[StreamName]NatsStreamOpts{
 	StreamNameFeedUrls: {
 		StreamName:  string(StreamNameFeedUrls),
 		SubjectName: string(StreamNameFeedUrls),
-		DupeWindow:  time.Hour * 2,
+		DupeWindow:  time.Minute * 2,
 	},
 	StreamNameArticleUrls: {
 		StreamName:  string(StreamNameArticleUrls),
@@ -39,9 +42,19 @@ var StreamConfigs = map[StreamName]NatsStreamOpts{
 		SubjectName: "news.*",
 		DupeWindow:  defaultDupeWindow,
 	},
-	StreamNameMatchUrls: {
-		StreamName:  string(StreamNameMatchUrls),
-		SubjectName: string(StreamNameMatchUrls),
+	StreamNameMatches: {
+		StreamName:  string(StreamNameMatches),
+		SubjectName: string(StreamNameMatches),
+		DupeWindow:  defaultDupeWindow,
+	},
+	StreamNameEnhancedMatches: {
+		StreamName:  string(StreamNameEnhancedMatches),
+		SubjectName: string(StreamNameEnhancedMatches),
+		DupeWindow:  defaultDupeWindow,
+	},
+	StreamNameBookmarks: {
+		StreamName:  string(StreamNameBookmarks),
+		SubjectName: string(StreamNameBookmarks),
 		DupeWindow:  defaultDupeWindow,
 	},
 }
@@ -49,6 +62,7 @@ var StreamConfigs = map[StreamName]NatsStreamOpts{
 type NatsSubscribeOpts struct {
 	NatsStreamOpts
 	ConsumerName             string
+	DeliverPolicy            nats.DeliverPolicy
 	TerminateAfterOneMessage bool
 }
 
@@ -85,6 +99,12 @@ func StopAfterOneMessage() func(*NatsSubscribeOpts) {
 	}
 }
 
+func DeliverAll() func(*NatsSubscribeOpts) {
+	return func(s *NatsSubscribeOpts) {
+		s.DeliverPolicy = nats.DeliverAllPolicy
+	}
+}
+
 func SubscribeConsumer(consumerName string) func(*NatsSubscribeOpts) {
 	return func(s *NatsSubscribeOpts) {
 		s.ConsumerName = consumerName
@@ -114,7 +134,11 @@ func GetDefaultStreamConfig[T model.PayloadTypes]() *NatsSubscribeOpts {
 	case *model.News:
 		stream = StreamConfigs[StreamNameNews]
 	case *model.Match:
-		stream = StreamConfigs[StreamNameMatchUrls]
+		stream = StreamConfigs[StreamNameMatches]
+	case *model.EnhancedMatch:
+		stream = StreamConfigs[StreamNameEnhancedMatches]
+	case *model.Bookmark:
+		stream = StreamConfigs[StreamNameBookmarks]
 	default:
 		panic("No stream configuration found for model type")
 	}
@@ -122,6 +146,7 @@ func GetDefaultStreamConfig[T model.PayloadTypes]() *NatsSubscribeOpts {
 	return &NatsSubscribeOpts{
 		NatsStreamOpts:           stream,
 		ConsumerName:             "default",
+		DeliverPolicy:            nats.DeliverNewPolicy,
 		TerminateAfterOneMessage: false,
 	}
 }

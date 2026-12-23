@@ -35,6 +35,14 @@ func TestSanitisationP(t *testing.T) {
 	assert.True(t, strings.Contains(outcome, "HELLO WORLD"))
 }
 
+func TestSanitiseArticleWrappedInCodeBlock(t *testing.T) {
+	body := strings.Repeat("The whole article. ", 20)
+
+	outcome := Sanitize("<p>Byline</p><pre><code>" + body + "</code></pre>")
+
+	assert.Equal(t, "Byline "+strings.TrimSpace(body), outcome)
+}
+
 func TestSanitiseCodeBlock(t *testing.T) {
 	outcome := Sanitize("HELLO <pre><code>BEAUTIFUL</code></pre> WORLD")
 

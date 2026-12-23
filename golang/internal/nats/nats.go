@@ -9,7 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"strconv"
 	"strings"
 	"time"
@@ -45,7 +45,7 @@ func init() {
 		var err error
 		nc, err = nats.Connect(NatsServer)
 		if err != nil {
-			fmt.Printf("Could not connect to NATS server at %s: %s\n", NatsServer, err)
+			slog.Warn("Could not connect to NATS server", "server", NatsServer, "error", err)
 			time.Sleep(5 * time.Second)
 		}
 	}
@@ -65,7 +65,7 @@ func init() {
 	}
 
 	for key, value := range StreamConfigs {
-		fmt.Printf("Init stream %s with %+v\n", key, value)
+		slog.Info("Init stream", "stream", key, "config", value)
 		if _, err := addStream(value); err != nil {
 			panic(err)
 		}
@@ -100,7 +100,7 @@ func Subscribe[T model.PayloadTypes](
 		return fmt.Errorf("configuration error: empty stream name in %+v", props)
 	}
 
-	fmt.Printf("Setting up NATS consumer with %+v\n", props)
+	slog.Info("Setting up NATS consumer", "config", props)
 
 	if _, err = addConsumer(*props); err != nil {
 		return fmt.Errorf("failed to add consumer: %w", err)
@@ -184,7 +184,7 @@ func process[T model.PayloadTypes](ctx context.Context, msg *nats.Msg, consumer 
 	var obj *T
 	if err := json.Unmarshal(msg.Data, &obj); err != nil {
 		tracing.Error(msgCtx, fmt.Errorf("failed to unmarshal: %w", err))
-		log.Printf("Dropping undecodable message on %s: %v", msg.Subject, err)
+		slog.ErrorContext(msgCtx, "Dropping undecodable message", "subject", msg.Subject, "error", err)
 		msg.Term() // redelivery cannot fix it
 		return
 	}
@@ -285,16 +285,16 @@ func addStream(props NatsStreamOpts) (str *nats.StreamInfo, err error) {
 	}
 	if str, err = js.AddStream(cfg); err != nil {
 		if err == nats.ErrStreamNameAlreadyInUse {
-			fmt.Printf("Stream %s already exists with different config, reconfiguring...\n", props.StreamName)
+			slog.Info("Stream already exists with different config, reconfiguring", "stream", props.StreamName)
 			if str, err = js.UpdateStream(cfg); err != nil {
-				fmt.Printf("Stream reconfiguration failed: %s", err)
+				slog.Error("Stream reconfiguration failed", "stream", props.StreamName, "error", err)
 				return nil, err
 			}
 			return str, nil
 		}
 		return nil, err
 	}
-	fmt.Printf("✅ Stream %s configured successfully\n", props.StreamName)
+	slog.Info("Stream configured", "stream", props.StreamName)
 	return str, nil
 }
 
@@ -303,16 +303,16 @@ func addConsumer(props NatsSubscribeOpts) (consumer *nats.ConsumerInfo, err erro
 		props.StreamName,
 		&nats.ConsumerConfig{
 			Durable:       props.ConsumerName,
-			DeliverPolicy: nats.DeliverNewPolicy,
+			DeliverPolicy: props.DeliverPolicy,
 			AckPolicy:     nats.AckExplicitPolicy,
 		}); err != nil {
 		if err == nats.ErrConsumerNameAlreadyInUse {
-			fmt.Printf("Consumer %s already exists with different config\n", props.ConsumerName)
+			slog.Warn("Consumer already exists with different config", "consumer", props.ConsumerName)
 			return nil, err
 		}
 		return nil, err
 	}
-	fmt.Printf("Consumer %s configured successfully for stream %s\n", props.ConsumerName, props.StreamName)
+	slog.Info("Consumer configured", "consumer", props.ConsumerName, "stream", props.StreamName)
 
 	return consumer, nil
 }
@@ -356,7 +356,7 @@ func WaitFor(subject string) {
 		if s, _ = js.StreamNameBySubject(subject); s != "" {
 			break
 		}
-		fmt.Printf("Waiting for a stream to accept subject \"%s\"\n", subject)
+		slog.Info("Waiting for a stream to accept subject", "subject", subject)
 		time.Sleep(time.Second * 2)
 	}
 }

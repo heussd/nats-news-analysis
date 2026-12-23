@@ -2,6 +2,9 @@ import asyncio
 import importlib
 import json
 import re
+from types import SimpleNamespace
+
+import pytest
 
 import qdrant
 import tracing
@@ -24,9 +27,13 @@ class FakeMsg:
         self.data = data
         self.headers = headers
         self.outcome = None
+        self.metadata = SimpleNamespace(num_delivered=1)
 
     async def ack(self):
         self.outcome = "ack"
+
+    async def nak(self, delay: int):
+        self.outcome = f"retry in {delay}s"
 
     async def term(self):
         self.outcome = "term"
@@ -90,13 +97,26 @@ def test_terminates_undecodable_message():
     assert msg.outcome == "term"
 
 
-def test_acks_even_if_indexing_fails(monkeypatch):
+@pytest.mark.parametrize(
+    "attempt, outcome",
+    [
+        (1, "retry in 30s"),
+        (2, "retry in 30s"),
+        (3, "term"),
+    ],
+)
+def test_retries_failed_indexing_then_gives_up(
+    monkeypatch,
+    attempt,
+    outcome,
+):
     def failing_index(docs):
         raise RuntimeError("qdrant is down")
 
     monkeypatch.setattr(qdrant, "index", failing_index)
     msg = news_message()
+    msg.metadata.num_delivered = attempt
 
     asyncio.run(news_indexer.process(msg))
 
-    assert msg.outcome == "ack"
+    assert msg.outcome == outcome

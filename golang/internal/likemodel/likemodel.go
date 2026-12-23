@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -18,7 +19,7 @@ var (
 )
 
 func init() {
-	fmt.Printf("Using %s...\n", LikeModelServer)
+	slog.Info("Using like-model server", "server", LikeModelServer)
 	for {
 		resp, err := http.Get(LikeModelServer)
 		if err == nil {
@@ -28,7 +29,7 @@ func init() {
 			}
 			err = fmt.Errorf("status %d", resp.StatusCode)
 		}
-		fmt.Printf("%v, waiting for %s to come up...\n", err, LikeModelServer)
+		slog.Info("Waiting for like-model server", "server", LikeModelServer, "error", err)
 		time.Sleep(5 * time.Second)
 	}
 }

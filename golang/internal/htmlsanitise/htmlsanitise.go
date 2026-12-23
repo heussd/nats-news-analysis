@@ -18,10 +18,23 @@ func ExtractFields(news *model.News) string {
 	return text
 }
 
+// Sanitize returns the plain text of an HTML fragment, without its code blocks. Some sites wrap
+// the whole article in them: if next to nothing is left without, the code blocks are the article.
 func Sanitize(text string) string {
-	text = bluemonday.
-		StrictPolicy().
-		SkipElementsContent("pre", "code").
+	withCode := plainText(bluemonday.StrictPolicy(), text)
+	withoutCode := plainText(bluemonday.StrictPolicy().SkipElementsContent("pre", "code"), text)
+
+	if len(withoutCode) < len(withCode)/10 {
+		return withCode
+	}
+	return withoutCode
+}
+
+func plainText(
+	policy *bluemonday.Policy,
+	text string,
+) string {
+	text = policy.
 		AddSpaceWhenStrippingTag(true).
 		Sanitize(text)
 

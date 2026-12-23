@@ -53,7 +53,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum(count_over_time({service=\"defuddle\"} | json status=\"res.statusCode\", msg=\"msg\", rt=\"responseTime\" | msg=\"request completed\" [$__range]))",
+          "expr": "sum(count_over_time({service_name=\"defuddle\"} | json status=\"res.statusCode\", msg=\"msg\", rt=\"responseTime\" | msg=\"request completed\" [$__range]))",
           "refId": "A",
           "legendFormat": "",
           "queryType": "instant",
@@ -113,7 +113,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum(count_over_time({service=\"defuddle\"} | json status=\"res.statusCode\", msg=\"msg\", rt=\"responseTime\" | msg=\"request completed\" | status=~\"2..\" [$__range])) / sum(count_over_time({service=\"defuddle\"} | json status=\"res.statusCode\", msg=\"msg\", rt=\"responseTime\" | msg=\"request completed\" [$__range]))",
+          "expr": "sum(count_over_time({service_name=\"defuddle\"} | json status=\"res.statusCode\", msg=\"msg\", rt=\"responseTime\" | msg=\"request completed\" | status=~\"2..\" [$__range])) / sum(count_over_time({service_name=\"defuddle\"} | json status=\"res.statusCode\", msg=\"msg\", rt=\"responseTime\" | msg=\"request completed\" [$__range]))",
           "refId": "A",
           "legendFormat": "",
           "queryType": "instant",
@@ -181,7 +181,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum(count_over_time({service=\"defuddle\"} | json status=\"res.statusCode\", msg=\"msg\", rt=\"responseTime\" | msg=\"request completed\" | status=~\"4..\" [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({service_name=\"defuddle\"} | json status=\"res.statusCode\", msg=\"msg\", rt=\"responseTime\" | msg=\"request completed\" | status=~\"4..\" [$__range])) or vector(0)",
           "refId": "A",
           "legendFormat": "",
           "queryType": "instant",
@@ -241,7 +241,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum(count_over_time({service=\"defuddle\"} | json status=\"res.statusCode\", msg=\"msg\", rt=\"responseTime\" | msg=\"request completed\" | status=~\"5..\" [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({service_name=\"defuddle\"} | json status=\"res.statusCode\", msg=\"msg\", rt=\"responseTime\" | msg=\"request completed\" | status=~\"5..\" [$__range])) or vector(0)",
           "refId": "A",
           "legendFormat": "",
           "queryType": "instant",
@@ -314,7 +314,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum by (status) (count_over_time({service=\"defuddle\"} | json status=\"res.statusCode\", msg=\"msg\", rt=\"responseTime\" | msg=\"request completed\" [$__interval]))",
+          "expr": "sum by (status) (count_over_time({service_name=\"defuddle\"} | json status=\"res.statusCode\", msg=\"msg\", rt=\"responseTime\" | msg=\"request completed\" [$__interval]))",
           "refId": "A",
           "legendFormat": "{{status}}"
         }
@@ -435,7 +435,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum by (status) (count_over_time({service=\"defuddle\"} | json status=\"res.statusCode\", msg=\"msg\", rt=\"responseTime\" | msg=\"request completed\" [$__range]))",
+          "expr": "sum by (status) (count_over_time({service_name=\"defuddle\"} | json status=\"res.statusCode\", msg=\"msg\", rt=\"responseTime\" | msg=\"request completed\" [$__range]))",
           "refId": "A",
           "legendFormat": "{{status}}",
           "queryType": "instant",
@@ -556,7 +556,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum by (container, status) (count_over_time({service=\"defuddle\"} | json status=\"res.statusCode\", msg=\"msg\", rt=\"responseTime\" | msg=\"request completed\" [$__interval]))",
+          "expr": "sum by (container, status) (count_over_time({service_name=\"defuddle\"} | json status=\"res.statusCode\", msg=\"msg\", rt=\"responseTime\" | msg=\"request completed\" [$__interval]))",
           "refId": "A",
           "legendFormat": "{{container}} {{status}}"
         }
@@ -616,7 +616,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "quantile_over_time(0.95, {service=\"defuddle\"} | json status=\"res.statusCode\", msg=\"msg\", rt=\"responseTime\" | msg=\"request completed\" | unwrap rt [$__interval]) by (status)",
+          "expr": "quantile_over_time(0.95, {service_name=\"defuddle\"} | json status=\"res.statusCode\", msg=\"msg\", rt=\"responseTime\" | msg=\"request completed\" | unwrap rt [$__interval]) by (status)",
           "refId": "A",
           "legendFormat": "p95 {{status}}"
         },
@@ -625,7 +625,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "quantile_over_time(0.5, {service=\"defuddle\"} | json status=\"res.statusCode\", msg=\"msg\", rt=\"responseTime\" | msg=\"request completed\" | unwrap rt [$__interval]) by (status)",
+          "expr": "quantile_over_time(0.5, {service_name=\"defuddle\"} | json status=\"res.statusCode\", msg=\"msg\", rt=\"responseTime\" | msg=\"request completed\" | unwrap rt [$__interval]) by (status)",
           "refId": "B",
           "legendFormat": "p50 {{status}}"
         }
@@ -699,7 +699,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum by (upstream) (count_over_time({service=\"defuddle\"} | json type=\"err.type\" | type=\"UpstreamError\" | regexp `Fetching https?://(?P<domain>[^/:]+)[^ ]* failed with status (?P<upstream>\\d+)` [$__interval]))",
+          "expr": "sum by (upstream) (count_over_time({service_name=\"defuddle\"} | json type=\"err.type\" | type=\"UpstreamError\" | regexp `Fetching https?://(?P<domain>[^/:]+)[^ ]* failed with status (?P<upstream>\\d+)` [$__interval]))",
           "refId": "A",
           "legendFormat": "{{upstream}}"
         }
@@ -820,7 +820,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum by (upstream) (count_over_time({service=\"defuddle\"} | json type=\"err.type\" | type=\"UpstreamError\" | regexp `Fetching https?://(?P<domain>[^/:]+)[^ ]* failed with status (?P<upstream>\\d+)` [$__range]))",
+          "expr": "sum by (upstream) (count_over_time({service_name=\"defuddle\"} | json type=\"err.type\" | type=\"UpstreamError\" | regexp `Fetching https?://(?P<domain>[^/:]+)[^ ]* failed with status (?P<upstream>\\d+)` [$__range]))",
           "refId": "A",
           "legendFormat": "{{upstream}}",
           "queryType": "instant",
@@ -940,7 +940,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "topk(20, sum by (domain, upstream) (count_over_time({service=\"defuddle\"} | json type=\"err.type\" | type=\"UpstreamError\" | regexp `Fetching https?://(?P<domain>[^/:]+)[^ ]* failed with status (?P<upstream>\\d+)` [$__range])))",
+          "expr": "topk(20, sum by (domain, upstream) (count_over_time({service_name=\"defuddle\"} | json type=\"err.type\" | type=\"UpstreamError\" | regexp `Fetching https?://(?P<domain>[^/:]+)[^ ]* failed with status (?P<upstream>\\d+)` [$__range])))",
           "refId": "A",
           "legendFormat": "",
           "queryType": "instant",
@@ -1025,7 +1025,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{service=\"defuddle\"} | json level=\"level\" | level >= 50 | line_format \"{{.msg}}\"",
+          "expr": "{service_name=\"defuddle\"} | json level=\"level\" | level >= 50 | line_format \"{{.msg}}\"",
           "refId": "A",
           "legendFormat": ""
         }

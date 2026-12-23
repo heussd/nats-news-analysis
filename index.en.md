@@ -14,20 +14,19 @@ The system has the following NATS queues:
 1. `feed-urls` - URLs of RSS feeds.
 1. `article-urls` - URLs of individual articles of RSS feeds.
 1. `news` - News texts and their metadata.
-1. `match-urls` - URLs of positive matching articles.
+1. `matches` - Positive matching articles: URL, matched keywords and news.
+1. `enhanced-matches` - Matches with an AI-generated summary.
 
 The outcomes of this system are:
 
 1. A Raindrop.io collection with articles matching to keywords.
 1. An Azure AI Search index prepared for hybrid search on news.
 1. A REST- and MCP-Server that allows consuming the search index with an agent.
-1. A PostgreSQL time series database with n-gram statistics of English news.
-1. A set of Jupyter notebooks to explore trends, sources, languages and phrases.
 1. A Grafana dashboard with metrics.
 
 ## Involved services
 
-All services are orchestrated and scaled with `compose.yml`. The `autoscaler` service ([autoscaler/autoscale.sh](autoscaler/autoscale.sh)) scales news-feeder + defuddle, keyword-matcher, like-model-matcher + like-model-server and news-indexer every 30s between 0 and 4 instances (like-model-server: 1), one instance per 30 messages in the backlog of their NATS consumer.
+All services are orchestrated and scaled with `compose.yml`. The `autoscaler` service ([autoscaler/autoscale.sh](autoscaler/autoscale.sh)) scales article-feeder, news-feeder + defuddle, keyword-matcher, like-model-matcher + like-model-server, news-indexer, match-enhancer and raindrop-integration every 30s between 0 and 4 instances, one instance per 10 to 20 messages in the backlog of their NATS consumer. match-enhancer and raindrop-integration run with at most 1 instance. feed-feeder always runs 1 instance. Stopping the autoscaler stops all of these.
 
 ### Custom services
 
@@ -37,7 +36,8 @@ All services are orchestrated and scaled with `compose.yml`. The `autoscaler` se
 | [article-feeder](https://ghcr.io/heussd/nats-news-analysis/article-feeder)                                     | Golang   | Feeds news article URLs from RSS feeds.                                                    |
 | [news-feeder](https://ghcr.io/heussd/nats-news-analysis/news-feeder)                                           | Golang   | Retrieves news and feeds article content plus metadata.                                    |
 | [keyword-matcher](https://ghcr.io/heussd/nats-news-analysis/keyword-matcher)                                   | Golang   | Matches against keywords list.                                                             |
-| [n-gram-analysis](https://ghcr.io/heussd/nats-news-analysis/n-gram-analysis)                                   | Golang   | Generates n-gram statistics of English news and stores them in a time series database.     |
+| [message-browser](https://ghcr.io/heussd/nats-news-analysis/message-browser)                                   | Golang   | Web page on port 8002 to browse the `news` and `bookmarks` queues, latest first, with endless scrolling and read marks kept in the browser. Bookmarks analysed by several models can be switched between them. Read-only and stateless. |
+| [match-enhancer](https://ghcr.io/heussd/nats-news-analysis/match-enhancer)                                     | Golang   | Summarises matched news with local Ollama models (`OLLAMA_MODELS`, one analysis per model) and publishes them to `enhanced-matches`. |
 | [nats-indexer](https://ghcr.io/heussd/nats-news-analysis/nats-indexer)                                         | Python   | Indexes news and their metadata.                                                           |
 | [raindrop-integration](https://ghcr.io/heussd/nats-news-analysis/raindrop-integration)                         | Golang   | Publishes matches on [raindrop.io](https://raindrop.io/).                                  |
 | [defuddle-server](https://ghcr.io/heussd/defuddle-server)                                                      | Node     | Retrieves full text of web pages.                                                          |
@@ -47,7 +47,6 @@ All services are orchestrated and scaled with `compose.yml`. The `autoscaler` se
 ### Third party services
 
 - [docker.io/nats](https://hub.docker.com/_/nats) - Event queue, key-value store and deduplication.
-- [PostgreSQL](https://www.postgresql.org/) - Time series storage for n-gram statistics.
 - [NGINX](https://www.nginx.com/) - Simple load balancer / reverse proxy.
 - [Prometheus NATS Exporter](https://github.com/nats-io/prometheus-nats-exporter) - Make NATS metrics available to Prometheus.
 - [Prometheus](https://prometheus.io/) - Metrics & monitoring.
@@ -67,10 +66,6 @@ Instead of blocking the application with a single core keyword matching operatio
 
 ![](docs/cpu-cores.png)
 
-## N-gram analysis
-
-English news articles are broken down into 1- to 4-grams (stopwords removed) and counted over time in a PostgreSQL time series database. The Jupyter notebooks in `notebooks/` query this database to visualise trends, news pulse, source landscape, language mix, phrase tracking and vocabulary growth.
-
 ## Observability
 
 A typical Prometheus-Loki-Grafana stack is used to monitor application metrics and statistics.
@@ -79,7 +74,7 @@ A typical Prometheus-Loki-Grafana stack is used to monitor application metrics a
 
 NATS server stats are made available to Prometheus via [Prometheus NATS Exporter](https://github.com/nats-io/prometheus-nats-exporter).
 
-Keyword-matcher-containers use zerolog and expose their logs to [Loki using the Docker Loki logging driver](https://yuriktech.com/2020/03/21/Collecting-Docker-Logs-With-Loki/).
+The Go services log with `log/slog` and, like their traces, push their logs to Alloy via OpenTelemetry (OTLP), which forwards them to Loki.
 
 A Grafana dashboard ships with the source of the repository.
 

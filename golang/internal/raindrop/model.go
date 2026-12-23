@@ -10,4 +10,5 @@ type postPayload struct {
 	Collection  collection  `json:"collection"`
 	Link        string      `json:"link"`
 	Tags        []string    `json:"tags"`
+	Note        string      `json:"note"`
 }

@@ -33,6 +33,7 @@ jobs:
                       python:
                           - 'python/**'
                           - 'compose.yml'
+                          - 'compose.override.yml'
                           - 'compose.search.yml'
 
     bake:
@@ -70,10 +71,11 @@ jobs:
                       feed-feeder
                       article-feeder
                       news-feeder
-                      n-gram-analysis
                       keyword-matcher
                       like-model-matcher
                       raindrop-integration
+                      message-browser
+                      match-enhancer
                   push: true
                   set: |
                       *.cache-from=type=gha
@@ -87,6 +89,7 @@ jobs:
                   source: .
                   files: |
                       compose.yml
+                      compose.override.yml
                       compose.search.yml
                   targets: |
                       news-indexer

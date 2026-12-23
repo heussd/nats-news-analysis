@@ -288,7 +288,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(traces_spanmetrics_calls_total{span_name=\"publish match-urls\"}[$__range]))",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{span_name=\"publish matches\"}[$__range]))",
           "legendFormat": "",
           "refId": "A",
           "range": false,
@@ -571,7 +571,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(traces_spanmetrics_calls_total{span_name=\"publish match-urls\"}[$__range]))",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{span_name=\"publish matches\"}[$__range]))",
           "legendFormat": "6 \u00b7 Matches",
           "refId": "F",
           "range": false,

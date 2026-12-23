@@ -486,17 +486,6 @@ wheels = [
 ]
 
 [[package]]
-name = "dotenv"
-version = "0.9.9"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "python-dotenv" },
-]
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/b2/b7/545d2c10c1fc15e48653c91efde329a790f2eecfbbf2bd16003b5db2bab0/dotenv-0.9.9-py2.py3-none-any.whl", hash = "sha256:29cf74a087b31dafdb5a446b6d7e11cbce8ed2741540e2339c69fbef92c94ce9", size = 1892, upload-time = "2025-02-19T22:15:01.647Z" },
-]
-
-[[package]]
 name = "email-validator"
 version = "2.4.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1506,7 +1495,6 @@ name = "python"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
-    { name = "dotenv" },
     { name = "fastapi" },
     { name = "fastmcp" },
     { name = "nats-py" },
@@ -1516,6 +1504,7 @@ dependencies = [
     { name = "opentelemetry-instrumentation-logging" },
     { name = "opentelemetry-sdk" },
     { name = "pydantic" },
+    { name = "python-dotenv" },
     { name = "python-json-logger" },
     { name = "qdrant-client" },
     { name = "uvicorn" },
@@ -1528,7 +1517,6 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "dotenv", specifier = ">=0.9.9" },
     { name = "fastapi", specifier = ">=0.167.0" },
     { name = "fastmcp", specifier = ">=4.2.8" },
     { name = "nats-py", specifier = ">=2.17.0" },
@@ -1538,6 +1526,7 @@ requires-dist = [
     { name = "opentelemetry-instrumentation-logging", specifier = ">=0.67b1" },
     { name = "opentelemetry-sdk", specifier = ">=1.46.1" },
     { name = "pydantic", specifier = ">=2.14.4" },
+    { name = "python-dotenv", specifier = ">=1.2.4" },
     { name = "python-json-logger", specifier = ">=4.2.0" },
     { name = "qdrant-client", specifier = ">=1.20.0" },
     { name = "uvicorn", specifier = ">=0.56.0" },

@@ -2,21 +2,19 @@ import logging
 import os
 
 from opentelemetry import trace
+from opentelemetry._logs import set_logger_provider
+from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.instrumentation.logging import LoggingInstrumentor
+from opentelemetry.sdk._logs import LoggerProvider
+from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from pythonjsonlogger.core import RESERVED_ATTRS
 from pythonjsonlogger.json import JsonFormatter
 
-# Mirrors golang/internal/tracing: export is only enabled when an OTLP endpoint is set.
-OTLP_ENDPOINT_VARIABLES = [
-    "OTEL_EXPORTER_OTLP_ENDPOINT",
-    "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
-]
-
-# Same field names as the Go services' zerolog output; Grafana links "trace_id" in Loki to Tempo.
+# Grafana links "trace_id" in Loki to Tempo.
 LOG_FORMATTER = JsonFormatter(
     [
         "asctime",
@@ -43,7 +41,22 @@ logger = logging.getLogger(__name__)
 
 def init(service_name: str) -> None:
     init_logging()
+    init_log_export(service_name)
     init_tracing(service_name)
+
+
+# Mirrors golang/internal/tracing: export is only enabled when an OTLP endpoint is set.
+def is_export_enabled(signal_endpoint_variable: str) -> bool:
+    return bool(
+        os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT")
+        or os.getenv(signal_endpoint_variable),
+    )
+
+
+def service_resource(service_name: str) -> Resource:
+    return Resource.create(
+        {"service.name": os.getenv("OTEL_SERVICE_NAME", service_name)},
+    )
 
 
 def init_logging() -> None:
@@ -56,14 +69,21 @@ def init_logging() -> None:
     )
 
 
-def init_tracing(service_name: str) -> None:
-    if not any(os.getenv(variable) for variable in OTLP_ENDPOINT_VARIABLES):
+def init_log_export(service_name: str) -> None:
+    if not is_export_enabled("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT"):
         return
 
-    resource = Resource.create(
-        {"service.name": os.getenv("OTEL_SERVICE_NAME", service_name)},
-    )
-    provider = TracerProvider(resource=resource)
+    # LoggingInstrumentor already added the handler; it only lacks a provider.
+    provider = LoggerProvider(resource=service_resource(service_name))
+    provider.add_log_record_processor(BatchLogRecordProcessor(OTLPLogExporter()))
+    set_logger_provider(provider)
+
+
+def init_tracing(service_name: str) -> None:
+    if not is_export_enabled("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"):
+        return
+
+    provider = TracerProvider(resource=service_resource(service_name))
     provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
     trace.set_tracer_provider(provider)
     logger.info(

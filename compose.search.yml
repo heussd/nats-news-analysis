@@ -5,31 +5,7 @@ x-build: &build
             - linux/arm64
 
 services:
-    qdrant:
-        image: docker.io/qdrant/qdrant:latest
-        restart: always
-        ports:
-            - '6333:6333' # 6333 is the REST API and web UI (/dashboard).
-            - '6334:6334' # 6334 is the gRPC API.
-        volumes:
-            - './_storage/qdrant/:/qdrant/storage'
-    news-indexer:
-        build:
-            <<: *build
-            context: python/.
-            target: news-indexer
-        image: ghcr.io/heussd/nats-news-analysis/news-indexer:latest
-        restart: always
-        depends_on:
-            - nats-server
-            - qdrant
-        deploy:
-            replicas: 0 # auto-scaled
-        environment:
-            - 'NATS_URL=nats-server:4222'
-            - 'QDRANT_SERVER=http://qdrant:6333'
-            - 'OLLAMA_HOST=${OLLAMA_HOST}'
-            - 'OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318'
+
     search-mcp-server:
         build:
             <<: *build
@@ -46,6 +22,8 @@ services:
             - 'OLLAMA_HOST=${OLLAMA_HOST}'
             - 'OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318'
             - 'RAINDROP_RSS_FEED=${RAINDROP_RSS_FEED}'
+        labels:
+            logs: otlp # see compose.obs.yml
     search-rest-server:
         build:
             <<: *build
@@ -54,10 +32,12 @@ services:
         image: ghcr.io/heussd/nats-news-analysis/search-rest-server:latest
         restart: always
         deploy:
-            replicas: 0
+            replicas: 1
         ports:
             - "8001:8000"
         environment:
             - 'QDRANT_SERVER=http://qdrant:6333'
             - 'OLLAMA_HOST=${OLLAMA_HOST}'
             - 'OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318'
+        labels:
+            logs: otlp # see compose.obs.yml

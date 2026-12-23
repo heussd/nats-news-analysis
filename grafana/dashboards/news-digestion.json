@@ -1,7 +1,7 @@
 {
   "uid": "news-digestion",
   "title": "News Digestion",
-  "description": "How news flows from feeds to bookmarks: feed-urls → article-urls → news → match-urls.",
+  "description": "How news flows from feeds to bookmarks: feed-urls → article-urls → news → matches → enhanced-matches.",
   "tags": [
     "nats",
     "pipeline"
@@ -55,8 +55,8 @@
         },
         "enable": true,
         "iconColor": "red",
-        "expr": "{service=~\"feed-feeder|article-feeder|news-feeder|keyword-matcher|like-model-matcher|news-indexer|raindrop-integration\"} |~ \"(?i)(panic|fatal)\"",
-        "titleFormat": "{{service}}",
+        "expr": "{service_name=~\"feed-feeder|article-feeder|news-feeder|keyword-matcher|like-model-matcher|news-indexer|match-enhancer|raindrop-integration\"} |~ \"(?i)(panic|fatal)\"",
+        "titleFormat": "{{service_name}}",
         "tagKeys": "service",
         "textFormat": ""
       }
@@ -77,7 +77,7 @@
           "refId": "svc"
         },
         "definition": "label_values(traces_spanmetrics_latency_bucket, service)",
-        "regex": "/^(feed-feeder|article-feeder|news-feeder|keyword-matcher|like-model-matcher|news-indexer|raindrop-integration)$/",
+        "regex": "/^(feed-feeder|article-feeder|news-feeder|keyword-matcher|like-model-matcher|news-indexer|match-enhancer|raindrop-integration)$/",
         "refresh": 2,
         "sort": 1,
         "current": {
@@ -303,7 +303,7 @@
             "uid": "prometheus"
           },
           "refId": "A",
-          "expr": "sum(increase(traces_spanmetrics_calls_total{span_name=\"publish match-urls\"}[$__interval]))",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{span_name=\"publish matches\"}[$__interval]))",
           "legendFormat": "Matches"
         }
       ],
@@ -569,7 +569,7 @@
             "uid": "prometheus"
           },
           "refId": "H",
-          "expr": "sum(increase(traces_spanmetrics_calls_total{span_name=\"publish match-urls\"}[$__range]))",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{span_name=\"publish matches\"}[$__range]))",
           "legendFormat": "matches",
           "instant": true,
           "range": false
@@ -659,6 +659,17 @@
           "refId": "P",
           "expr": "sum by (service) (rate(traces_spanmetrics_calls_total{span_kind=\"SPAN_KIND_CLIENT\"}[5m])) * 60",
           "legendFormat": "blink {{service}}",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "enhanced",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"match-enhancer\",span_kind=\"SPAN_KIND_CONSUMER\"}[$__range])) or vector(0)",
+          "legendFormat": "enhanced",
           "instant": true,
           "range": false
         }
@@ -938,6 +949,18 @@
                     }
                   ]
                 }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "enhanced"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: enhanced"
               }
             ]
           }
@@ -1832,7 +1855,7 @@
                     "x": -1,
                     "y": 0
                   },
-                  "targetName": "match-urls",
+                  "targetName": "matches",
                   "path": "straight",
                   "color": {
                     "fixed": "text"
@@ -1941,7 +1964,7 @@
                     "x": -1,
                     "y": -1
                   },
-                  "targetName": "match-urls",
+                  "targetName": "matches",
                   "path": "straight",
                   "color": {
                     "fixed": "text"
@@ -2158,11 +2181,11 @@
             },
             {
               "type": "ellipse",
-              "name": "match-urls",
+              "name": "matches",
               "config": {
                 "text": {
                   "mode": "field",
-                  "field": "backlog match-urls",
+                  "field": "backlog matches",
                   "fixed": ""
                 },
                 "size": 12,
@@ -2172,7 +2195,7 @@
               "border": {
                 "width": 1,
                 "color": {
-                  "field": "backlog match-urls",
+                  "field": "backlog matches",
                   "fixed": "text"
                 }
               },
@@ -2186,10 +2209,10 @@
                     "x": -1,
                     "y": 0
                   },
-                  "targetName": "raindrop-integration",
+                  "targetName": "match-enhancer",
                   "path": "straight",
                   "color": {
-                    "field": "backlog match-urls",
+                    "field": "backlog matches",
                     "fixed": "text"
                   },
                   "size": {
@@ -2219,11 +2242,11 @@
             },
             {
               "type": "text",
-              "name": "match-urls label",
+              "name": "matches label",
               "config": {
                 "text": {
                   "mode": "fixed",
-                  "fixed": "match-urls"
+                  "fixed": "matches"
                 },
                 "size": 11,
                 "align": "center",
@@ -2268,9 +2291,9 @@
               },
               "placement": {
                 "left": 89.5,
-                "top": 6,
+                "top": 74,
                 "right": 0.5,
-                "bottom": 72,
+                "bottom": 4,
                 "rotation": 0
               }
             },
@@ -2292,9 +2315,9 @@
               },
               "placement": {
                 "left": 89.5,
-                "top": 8,
+                "top": 76,
                 "right": 0.5,
-                "bottom": 87,
+                "bottom": 19,
                 "rotation": 0
               }
             },
@@ -2317,9 +2340,9 @@
               },
               "placement": {
                 "left": 89.5,
-                "top": 14,
+                "top": 82,
                 "right": 0.5,
-                "bottom": 74,
+                "bottom": 6,
                 "rotation": 0
               }
             },
@@ -2347,9 +2370,9 @@
                 "vertical": "scale"
               },
               "placement": {
-                "left": 79.5,
+                "left": 78,
                 "top": 42,
-                "right": 15.5,
+                "right": 18.5,
                 "bottom": 42,
                 "rotation": 0
               }
@@ -2371,9 +2394,9 @@
                 "vertical": "scale"
               },
               "placement": {
-                "left": 85.5,
+                "left": 81.5,
                 "top": 42,
-                "right": 1.5,
+                "right": 11,
                 "bottom": 53,
                 "rotation": 0
               }
@@ -2396,9 +2419,9 @@
                 "vertical": "scale"
               },
               "placement": {
-                "left": 85.5,
+                "left": 81.5,
                 "top": 48,
-                "right": 1.5,
+                "right": 11,
                 "bottom": 44,
                 "rotation": 0
               }
@@ -2427,9 +2450,9 @@
                 "vertical": "scale"
               },
               "placement": {
-                "left": 79.5,
+                "left": 78,
                 "top": 74,
-                "right": 15.5,
+                "right": 18.5,
                 "bottom": 8,
                 "rotation": 0
               }
@@ -2451,9 +2474,9 @@
                 "vertical": "scale"
               },
               "placement": {
-                "left": 85.5,
+                "left": 81.5,
                 "top": 76,
-                "right": 1.5,
+                "right": 11,
                 "bottom": 19,
                 "rotation": 0
               }
@@ -2476,10 +2499,204 @@
                 "vertical": "scale"
               },
               "placement": {
-                "left": 85.5,
+                "left": 81.5,
                 "top": 82,
-                "right": 1.5,
+                "right": 11,
                 "bottom": 10,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "match-enhancer",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "size": 10,
+                "align": "center",
+                "valign": "middle"
+              },
+              "border": {
+                "width": 1,
+                "radius": 2,
+                "color": {
+                  "field": "err match-enhancer",
+                  "fixed": "text"
+                }
+              },
+              "connections": [
+                {
+                  "source": {
+                    "x": 0,
+                    "y": -1
+                  },
+                  "target": {
+                    "x": 0,
+                    "y": 1
+                  },
+                  "targetName": "enhanced-matches",
+                  "path": "straight",
+                  "color": {
+                    "fixed": "text"
+                  },
+                  "size": {
+                    "fixed": 2,
+                    "min": 1,
+                    "max": 10
+                  },
+                  "direction": "forward",
+                  "lineStyle": {
+                    "style": "dashed",
+                    "animate": true
+                  },
+                  "vertices": []
+                }
+              ],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 89.5,
+                "top": 6,
+                "right": 0.5,
+                "bottom": 72,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "text",
+              "name": "match-enhancer title",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "Match enhancer"
+                },
+                "size": 11,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 89.5,
+                "top": 8,
+                "right": 0.5,
+                "bottom": 87,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "match-enhancer value",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "enhanced",
+                  "fixed": ""
+                },
+                "size": 22,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 89.5,
+                "top": 14,
+                "right": 0.5,
+                "bottom": 74,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "ellipse",
+              "name": "enhanced-matches",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "backlog enhanced-matches",
+                  "fixed": ""
+                },
+                "size": 12,
+                "align": "center",
+                "valign": "middle"
+              },
+              "border": {
+                "width": 1,
+                "color": {
+                  "field": "backlog enhanced-matches",
+                  "fixed": "text"
+                }
+              },
+              "connections": [
+                {
+                  "source": {
+                    "x": 0.78,
+                    "y": -0.62
+                  },
+                  "target": {
+                    "x": 0.59,
+                    "y": 1
+                  },
+                  "targetName": "raindrop-integration",
+                  "path": "straight",
+                  "color": {
+                    "field": "backlog enhanced-matches",
+                    "fixed": "text"
+                  },
+                  "size": {
+                    "fixed": 2,
+                    "min": 1,
+                    "max": 10
+                  },
+                  "direction": "forward",
+                  "lineStyle": {
+                    "style": "dashed",
+                    "animate": true
+                  },
+                  "vertices": []
+                }
+              ],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 90.75,
+                "top": 43,
+                "right": 1.75,
+                "bottom": 41,
+                "rotation": 0
+              }
+            },
+            {
+              "type": "text",
+              "name": "enhanced-matches label",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "enhanced-matches"
+                },
+                "size": 11,
+                "align": "center",
+                "valign": "middle"
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 89,
+                "top": 60,
+                "right": 3,
+                "bottom": 35,
                 "rotation": 0
               }
             }
@@ -2571,7 +2788,7 @@
             "uid": "prometheus"
           },
           "refId": "E",
-          "expr": "sum(increase(traces_spanmetrics_calls_total{span_name=\"publish match-urls\"}[$__range]))",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{span_name=\"publish matches\"}[$__range]))",
           "legendFormat": "Matched",
           "instant": true,
           "range": false
@@ -2783,7 +3000,7 @@
             "uid": "prometheus"
           },
           "refId": "D",
-          "expr": "sum(increase(traces_spanmetrics_calls_total{span_name=\"publish match-urls\"}[$__range])) / clamp_min(sum(increase(traces_spanmetrics_calls_total{service=\"news-feeder\",span_name=~\"publish news.*\"}[$__range])), 1)",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{span_name=\"publish matches\"}[$__range])) / clamp_min(sum(increase(traces_spanmetrics_calls_total{service=\"news-feeder\",span_name=~\"publish news.*\"}[$__range])), 1)",
           "legendFormat": "Match rate",
           "instant": true,
           "range": false
@@ -2944,7 +3161,7 @@
             "uid": "prometheus"
           },
           "refId": "E",
-          "expr": "sum(rate(traces_spanmetrics_calls_total{span_name=\"publish match-urls\"}[$__rate_interval])) * 60",
+          "expr": "sum(rate(traces_spanmetrics_calls_total{span_name=\"publish matches\"}[$__rate_interval])) * 60",
           "legendFormat": "Matches",
           "exemplar": true
         },
@@ -3108,7 +3325,7 @@
             "uid": "prometheus"
           },
           "refId": "A",
-          "expr": "sort_desc(histogram_quantile(0.95, sum by (le, service, span_name) (rate(traces_spanmetrics_latency_bucket{service=~\"feed-feeder|article-feeder|news-feeder|keyword-matcher|like-model-matcher|news-indexer|raindrop-integration\",span_kind!=\"SPAN_KIND_PRODUCER\"}[$__range]))))",
+          "expr": "sort_desc(histogram_quantile(0.95, sum by (le, service, span_name) (rate(traces_spanmetrics_latency_bucket{service=~\"feed-feeder|article-feeder|news-feeder|keyword-matcher|like-model-matcher|news-indexer|match-enhancer|raindrop-integration\",span_kind!=\"SPAN_KIND_PRODUCER\"}[$__range]))))",
           "legendFormat": "{{service}} · {{span_name}}",
           "instant": true,
           "range": false
@@ -3548,7 +3765,7 @@
           },
           "refId": "A",
           "queryType": "traceql",
-          "query": "{ name = \"publish match-urls\" } | select(span.url, resource.service.name)",
+          "query": "{ name = \"publish matches\" } | select(span.url, resource.service.name)",
           "tableType": "spans",
           "limit": 100,
           "spss": 1
@@ -3669,7 +3886,7 @@
             "uid": "loki"
           },
           "refId": "A",
-          "expr": "{service=~\"feed-feeder|article-feeder|news-feeder|keyword-matcher|like-model-matcher|news-indexer|raindrop-integration\"} |~ \"(?i)(error|panic|fatal)\""
+          "expr": "{service_name=~\"feed-feeder|article-feeder|news-feeder|keyword-matcher|like-model-matcher|news-indexer|match-enhancer|raindrop-integration\"} |~ \"(?i)(error|panic|fatal)\""
         }
       ],
       "options": {

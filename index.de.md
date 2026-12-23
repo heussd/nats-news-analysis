@@ -3,7 +3,7 @@ Title: Persönliche Nachrichtenanalyse
 summary: Findet automatisch relevante Nachrichten aus dem Web.
 ---
 
-Fragt systematisch Online-Nachrichtenartikel ab, reichert sie an, sucht nach Schlagworten und sendet Treffer zu [raindrop.io](https://raindrop.io/). Alle Komponenten sind lose mit [NATS.io](https://nats.io/) queues gekoppelt, was es auch erlaubt, Single-Core-CPU-intensive Komponenten einfach zu skalieren.
+Fragt systematisch Online-Nachrichtenartikel ab, sucht nach Schlagworten und Vorlieben, lässt Treffer von lokalen KI-Modellen analysieren und sendet sie zu [raindrop.io](https://raindrop.io/). Alle Komponenten sind lose mit [NATS.io](https://nats.io/) queues gekoppelt, was es auch erlaubt, Single-Core-CPU-intensive Komponenten einfach zu skalieren.
 
 ![](architecture.drawio.svg)
 
@@ -14,20 +14,31 @@ Das System hat die folgenden NATS-Queues:
 1. `feed-urls` - URLs von RSS-Feeds.
 1. `article-urls` - URLs einzelner Artikel aus RSS-Feeds.
 1. `news` - Nachrichtentexte und ihre Metadaten.
-1. `match-urls` - URLs positiv gematchter Artikel.
+1. `matches` - Positiv gematchte Artikel: URL, gefundene Schlagworte und Nachricht.
+1. `enhanced-matches` - Treffer mit KI-Analyse.
+1. `bookmarks` - In Raindrop.io gespeicherte Treffer.
 
 Die Ergebnisse dieses Systems sind:
 
-1. Eine Raindrop.io-Collection mit Artikeln, die auf Schlagworte passen.
-1. Ein Azure AI Search Index, vorbereitet für hybride Suche auf Nachrichten.
+1. Eine Raindrop.io-Collection mit Artikeln, die auf Schlagworte oder Vorlieben passen.
+1. Eine Webseite zum Lesen der Nachrichten und Bookmarks.
+1. Ein Qdrant-Index, vorbereitet für hybride Suche auf Nachrichten.
 1. Ein REST- und MCP-Server, um den Suchindex mit einem Agenten zu nutzen.
-1. Eine PostgreSQL-Zeitreihendatenbank mit n-Gramm-Statistiken englischsprachiger Nachrichten.
-1. Eine Sammlung von Jupyter Notebooks zur Auswertung von Trends, Quellen, Sprachen und Phrasen.
-1. Ein Grafana-Dashboard mit Metriken.
+1. Grafana-Dashboards mit Metriken, Logs und Traces.
 
 ## Beteiligte Services
 
-Alle Services werden mit `compose.yml` orchestriert und skaliert.
+Die Services sind in `compose.yml` beschrieben. Der Autoscaler ([autoscaler/autoscale.sh](autoscaler/autoscale.sh)) startet sie auf Apple `container`: Alle 30s skaliert er jeden Service nach der Zahl der wartenden Nachrichten seines NATS-Consumers, zwischen 0 und einem Maximum. Der feed-feeder läuft immer mit genau einer Instanz. Beim Beenden stoppt der Autoscaler alle diese Services.
+
+| Service                             | Maximum | Wartende Nachrichten pro Instanz |
+| ----------------------------------- | ------- | -------------------------------- |
+| article-feeder, keyword-matcher     | 4       | 20                               |
+| news-feeder                         | 4       | 10                               |
+| news-indexer                        | 3       | 10                               |
+| like-model-matcher, like-model-server | 3     | 10                               |
+| defuddle                            | 2       | 10                               |
+| match-enhancer                      | 1       | 10                               |
+| raindrop-integration                | 1       | 10                               |
 
 ### Eigene Services
 
@@ -36,28 +47,33 @@ Alle Services werden mit `compose.yml` orchestriert und skaliert.
 | [feed-feeder](https://ghcr.io/heussd/nats-news-analysis/feed-feeder) | Golang | Liest RSS-Feed-URLs aus einer Textdatei ein. |
 | [article-feeder](https://ghcr.io/heussd/nats-news-analysis/article-feeder) | Golang | Liefert Artikel-URLs aus RSS-Feeds. |
 | [news-feeder](https://ghcr.io/heussd/nats-news-analysis/news-feeder) | Golang | Ruft Nachrichten ab und liefert Artikelinhalt samt Metadaten. |
-| [keyword-matcher](https://ghcr.io/heussd/nats-news-analysis/keyword-matcher) | Golang | Gleicht gegen eine Schlagwortliste ab. |
-| [n-gram-analysis](https://ghcr.io/heussd/nats-news-analysis/n-gram-analysis) | Golang | Erzeugt n-Gramm-Statistiken englischsprachiger Nachrichten und speichert sie in einer Zeitreihen-DB. |
-| [nats-indexer](https://ghcr.io/heussd/nats-news-analysis/nats-indexer) | Python | Indexiert Nachrichten und ihre Metadaten. |
-| [raindrop-integration](https://ghcr.io/heussd/nats-news-analysis/raindrop-integration) | Golang | Veröffentlicht Treffer auf [raindrop.io](https://raindrop.io/). |
-| [defuddle-server](https://ghcr.io/heussd/defuddle-server) | Node | Extrahiert den Volltext von Webseiten. |
-| [search-rest-server](https://ghcr.io/heussd/nats-news-analysis/search-rest-server) | Python | Stellt eine REST-API zum Abfragen des Azure AI Search Index bereit. |
-| [search-mcp-server](https://ghcr.io/heussd/nats-news-analysis/search-mcp-server) | Python | Stellt einen MCP-Server bereit, um den Suchindex mit einem Agenten zu nutzen. |
+| [keyword-matcher](https://ghcr.io/heussd/nats-news-analysis/keyword-matcher)           | Golang  | Gleicht gegen eine Schlagwortliste ab.                                                           |
+| [like-model-matcher](https://ghcr.io/heussd/nats-news-analysis/like-model-matcher)     | Golang  | Findet mit dem like-model-server Nachrichten, die den Vorlieben entsprechen.                     |
+| [like-model-server](https://ghcr.io/heussd/like-model-server)                          | Python  | Bewertet Nachrichten mit einem trainierten Modell.                                               |
+| [match-enhancer](https://ghcr.io/heussd/nats-news-analysis/match-enhancer)             | Golang  | Analysiert Treffer mit lokalen Ollama-Modellen (`OLLAMA_MODELS`, eine Analyse je Modell) und veröffentlicht sie in `enhanced-matches`. |
+| [news-indexer](https://ghcr.io/heussd/nats-news-analysis/news-indexer)                 | Python  | Indexiert Nachrichten und ihre Metadaten in Qdrant.                                              |
+| [raindrop-integration](https://ghcr.io/heussd/nats-news-analysis/raindrop-integration) | Golang  | Veröffentlicht Treffer auf [raindrop.io](https://raindrop.io/).                                  |
+| [message-browser](https://ghcr.io/heussd/nats-news-analysis/message-browser)           | Golang  | Webseite auf Port 8002 zum Lesen der Queues `news` und `bookmarks`, neueste zuerst, mit endlosem Scrollen und Gelesen-Markierungen im Browser. Bei Bookmarks mit mehreren Analysen kann zwischen den Modellen gewechselt werden. Nur lesend und zustandslos. |
+| [defuddle-server](https://ghcr.io/heussd/defuddle-server)                              | Node    | Extrahiert den Volltext von Webseiten.                                                           |
+| [search-rest-server](https://ghcr.io/heussd/nats-news-analysis/search-rest-server)     | Python  | Stellt eine REST-API zum Abfragen des Qdrant-Index bereit.                                       |
+| [search-mcp-server](https://ghcr.io/heussd/nats-news-analysis/search-mcp-server)       | Python  | Stellt einen MCP-Server bereit, um den Suchindex mit einem Agenten zu nutzen.                    |
 
 ### Fremd-Services
 
 - [docker.io/nats](https://hub.docker.com/_/nats) - Event-Queue, Key-Value-Store und Deduplizierung.
-- [PostgreSQL](https://www.postgresql.org/) - Zeitreihenspeicher für n-Gramm-Statistiken.
+- [Qdrant](https://qdrant.tech/) - Vektordatenbank für die hybride Suche.
+- [Ollama](https://ollama.com/) - Führt die KI-Modelle lokal aus.
 - [NGINX](https://www.nginx.com/) - Einfacher Load Balancer / Reverse Proxy.
 - [Prometheus NATS Exporter](https://github.com/nats-io/prometheus-nats-exporter) - Macht NATS-Metriken für Prometheus verfügbar.
 - [Prometheus](https://prometheus.io/) - Metriken & Monitoring.
+- [Grafana Alloy](https://grafana.com/oss/alloy-opentelemetry-collector/) - Sammelt Logs, Metriken und Traces.
 - [Grafana Loki](https://grafana.com/oss/loki/) - Log-Aggregation.
+- [Grafana Tempo](https://grafana.com/oss/tempo/) - Traces.
 - [Grafana](https://grafana.com/grafana/) - Dashboard für Metriken und Statistiken.
-- [Watchtower](https://github.com/nicholas-fedor/watchtower) - Hält Container aktuell.
 
 ## Message Queue zum Skalieren
 
-Statt die Anwendung mit einer Single-Core-Schlagwortsuche zu blockieren oder ein komplexes Multi-Threading zu bauen, nutzen wir die `scale`-Option von Docker Compose, um mehrere Single-Core-Komponenten parallel laufen zu lassen, verbunden über die Message Queue. So bleiben die einzelnen Komponenten sehr einfach und leicht wartbar.
+Statt die Anwendung mit einer Single-Core-Schlagwortsuche zu blockieren oder ein komplexes Multi-Threading zu bauen, lassen wir mehrere Single-Core-Komponenten parallel laufen, verbunden über die Message Queue. So bleiben die einzelnen Komponenten sehr einfach und leicht wartbar.
 
 ### Hochskalierte keyword-matcher-Container
 
@@ -67,10 +83,6 @@ Statt die Anwendung mit einer Single-Core-Schlagwortsuche zu blockieren oder ein
 
 ![](docs/cpu-cores.png)
 
-## N-Gramm-Analyse
-
-Englischsprachige Artikel werden in 1- bis 4-Gramme zerlegt (Stoppwörter entfernt) und über die Zeit in einer PostgreSQL-Zeitreihendatenbank gezählt. Die Jupyter Notebooks in `notebooks/` fragen diese Datenbank ab und visualisieren Trends, News-Puls, Quellenlandschaft, Sprachverteilung, Phrasen-Tracking und Vokabularwachstum.
-
 ## Observability
 
 Ein typischer Prometheus-Loki-Grafana-Stack überwacht Anwendungsmetriken und Statistiken.
@@ -79,9 +91,9 @@ Ein typischer Prometheus-Loki-Grafana-Stack überwacht Anwendungsmetriken und St
 
 NATS-Server-Statistiken werden über den [Prometheus NATS Exporter](https://github.com/nats-io/prometheus-nats-exporter) für Prometheus verfügbar gemacht.
 
-Die keyword-matcher-Container nutzen zerolog und schicken ihre Logs [über den Docker-Loki-Logging-Driver an Loki](https://yuriktech.com/2020/03/21/Collecting-Docker-Logs-With-Loki/).
+Die Go-Services (mit `log/slog`) und die Python-Services schicken ihre Logs wie ihre Traces per OpenTelemetry (OTLP) an Alloy, das sie an Loki und Tempo weiterleitet. Die Ausgaben von defuddle und like-model-server leitet der Autoscaler weiter. Ziel ist `OTEL_EXPORTER_OTLP_ENDPOINT`.
 
-Ein Grafana-Dashboard ist im Repository enthalten.
+Die Grafana-Dashboards sind im Repository enthalten.
 
 ## Python im Vergleich zu Golang
 

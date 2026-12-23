@@ -2,6 +2,7 @@ package keywords
 
 import (
 	"fmt"
+	"log/slog"
 	"strings"
 
 	"github.com/dlclark/regexp2"
@@ -50,7 +51,7 @@ func CachedParsedKeywords() (keywords []model.Keyword, err error) {
 
 		if strings.HasPrefix(strings.TrimSpace(line), "##") {
 			textLabel = strings.TrimSpace(strings.TrimPrefix(line, "##"))
-			println("Section:", textLabel)
+			slog.Info("Keyword section", "section", textLabel)
 			continue
 		}
 
@@ -65,7 +66,7 @@ func CachedParsedKeywords() (keywords []model.Keyword, err error) {
 			continue
 		}
 
-		fmt.Printf("Parsing \"%s\" as regex\n", line)
+		slog.Info("Parsing keyword as regex", "regex", line)
 
 		regex := regexp2.MustCompile(line, 0)
 		keywords = append(keywords, model.Keyword{

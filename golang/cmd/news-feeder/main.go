@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
@@ -13,8 +14,6 @@ import (
 	queue "github.com/heussd/nats-news-analysis/internal/nats"
 	"github.com/heussd/nats-news-analysis/internal/tracing"
 	"github.com/heussd/nats-news-analysis/pkg/defuddle"
-	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 )
@@ -23,12 +22,6 @@ var tracer = otel.Tracer("github.com/heussd/nats-news-analysis/cmd/news-feeder")
 
 func main() {
 	defer tracing.Init("news-feeder")()
-
-	// UNIX Time is faster and smaller than most timestamps
-	zerolog.TimeFieldFormat = zerolog.TimeFormatUnix
-	logger := log.With().
-		Str("service", "news-feeder-go").
-		Logger()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -43,7 +36,7 @@ func main() {
 			retrievalStart := time.Now()
 			if news, err = defuddle.RetrieveFullText(ctx, url); err != nil {
 				tracing.Error(ctx, err)
-				logger.Error().Err(err).Str("url", url).Str("trace_id", tracing.TraceID(ctx)).Msg("Failed to retrieve full text for url")
+				slog.ErrorContext(ctx, "Failed to retrieve full text for url", "url", url, "error", err)
 				return
 			}
 			retrievalTime := time.Since(retrievalStart)
@@ -66,15 +59,16 @@ func main() {
 				queue.MessageID(url),
 			); err != nil {
 				tracing.Error(ctx, err)
-				logger.Error().Err(err).Str("trace_id", tracing.TraceID(ctx)).Msg("Failed to publish news")
+				slog.ErrorContext(ctx, "Failed to publish news", "error", err)
 			}
 
-			logger.Info().
-				Str("trace_id", tracing.TraceID(ctx)).
-				Str("domain", news.Domain).
-				Int("fulltext-length", len(news.Content)).
-				Int64("retrieval-duration-ms", retrievalTime.Milliseconds()).
-				Msg("News feeding complete")
+			slog.InfoContext(
+				ctx,
+				"News feeding complete",
+				"domain", news.Domain,
+				"fulltext-length", len(news.Content),
+				"retrieval-duration-ms", retrievalTime.Milliseconds(),
+			)
 		},
 	); err != nil {
 		panic(err)

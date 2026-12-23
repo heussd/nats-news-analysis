@@ -109,8 +109,26 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (stream_name, consumer_name) (jetstream_consumer_num_pending{stream_name=~\"article-urls|news\", consumer_name=~\"default|indexer|like-model-matcher\"}) + sum by (stream_name, consumer_name) (jetstream_consumer_num_ack_pending{stream_name=~\"article-urls|news\", consumer_name=~\"default|indexer|like-model-matcher\"})",
+          "expr": "sum by (stream_name, consumer_name) (jetstream_consumer_num_pending{stream_name=~\"feed-urls|article-urls|news\", consumer_name=~\"default|indexer|like-model-matcher\"}) + sum by (stream_name, consumer_name) (jetstream_consumer_num_ack_pending{stream_name=~\"feed-urls|article-urls|news\", consumer_name=~\"default|indexer|like-model-matcher\"})",
           "refId": "A",
+          "legendFormat": "{{stream_name}}/{{consumer_name}}"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (stream_name, consumer_name) (jetstream_consumer_num_pending{stream_name=\"matches\", consumer_name=\"match-enhancer\"}) + sum by (stream_name, consumer_name) (jetstream_consumer_num_ack_pending{stream_name=\"matches\", consumer_name=\"match-enhancer\"})",
+          "refId": "B",
+          "legendFormat": "{{stream_name}}/{{consumer_name}}"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (stream_name, consumer_name) (jetstream_consumer_num_pending{stream_name=\"enhanced-matches\", consumer_name=\"default\"}) + sum by (stream_name, consumer_name) (jetstream_consumer_num_ack_pending{stream_name=\"enhanced-matches\", consumer_name=\"default\"})",
+          "refId": "C",
           "legendFormat": "{{stream_name}}/{{consumer_name}}"
         }
       ],

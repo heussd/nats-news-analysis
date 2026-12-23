@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
@@ -13,24 +14,16 @@ import (
 	queue "github.com/heussd/nats-news-analysis/internal/nats"
 	"github.com/heussd/nats-news-analysis/internal/tracing"
 	"github.com/heussd/nats-news-analysis/pkg/utils"
-	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 )
 
 var (
 	subscribeSubject = utils.GetEnv("NATS_SUBSCRIBE_SUBJECT", "news.*")
 	consumerName     = utils.GetEnv("NATS_CONSUMER", "like-model-matcher")
-	publishSubject   = utils.GetEnv("NATS_PUBLISH_SUBJECT", "match-urls")
+	publishSubject   = utils.GetEnv("NATS_PUBLISH_SUBJECT", "matches")
 )
 
 func main() {
 	defer tracing.Init("like-model-matcher")()
-
-	// UNIX Time is faster and smaller than most timestamps
-	zerolog.TimeFieldFormat = zerolog.TimeFormatUnix
-	logger := log.With().
-		Str("service", "like-model-matcher-go").
-		Logger()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -45,7 +38,7 @@ func main() {
 			var err error
 			if liked, err = likemodel.Classify(ctx, text); err != nil {
 				tracing.Error(ctx, err)
-				logger.Error().Err(err).Str("trace_id", tracing.TraceID(ctx)).Msg("Failed to classify text")
+				slog.ErrorContext(ctx, "Failed to classify text", "error", err)
 				return
 			}
 			matchingTime := time.Since(matchingStart)
@@ -60,21 +53,23 @@ func main() {
 								Text: "# Like Model",
 							},
 						},
+						News: *news,
 					},
 					queue.PublishSubject(publishSubject),
 					queue.MessageID(news.URL),
 				)
 				if err != nil {
 					tracing.Error(ctx, err)
-					logger.Error().Err(err).Str("trace_id", tracing.TraceID(ctx)).Msg("Failed to publish match")
+					slog.ErrorContext(ctx, "Failed to publish match", "error", err)
 				}
 			}
-			logger.Info().
-				Str("trace_id", tracing.TraceID(ctx)).
-				Bool("match", liked).
-				Int("fulltext-length", len(text)).
-				Int64("keyword-matching-duration-ms", matchingTime.Milliseconds()).
-				Msg("Analysis complete")
+			slog.InfoContext(
+				ctx,
+				"Analysis complete",
+				"match", liked,
+				"fulltext-length", len(text),
+				"keyword-matching-duration-ms", matchingTime.Milliseconds(),
+			)
 		},
 		queue.SubscribeSubject(subscribeSubject),
 		queue.SubscribeConsumer(consumerName),

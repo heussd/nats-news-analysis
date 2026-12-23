@@ -56,7 +56,8 @@ func FetchFeedAndExtractArticleUrls(ctx context.Context, feedUrl string) (articl
 	}
 
 	for _, item := range feed.Items {
-		link := item.Link
+		// Some feeds put line breaks around their links
+		link := strings.TrimSpace(item.Link)
 
 		if filteredOut(item) {
 			continue

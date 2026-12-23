@@ -4,7 +4,7 @@
   "tags": [
     "nats"
   ],
-  "description": "All consumers along the processing pipeline: feed-urls → article-urls → news → match-urls.",
+  "description": "All consumers along the processing pipeline: feed-urls → article-urls → news → matches → enhanced-matches.",
   "timezone": "browser",
   "refresh": "10s",
   "time": {
@@ -51,7 +51,7 @@
         "name": "stage",
         "label": "Stage",
         "type": "custom",
-        "query": "feed-urls,article-urls,news,match-urls",
+        "query": "feed-urls,article-urls,news,matches,enhanced-matches",
         "multi": true,
         "includeAll": true,
         "current": {
@@ -258,8 +258,8 @@
     },
     {
       "type": "timeseries",
-      "title": "match-urls total messages (ever)",
-      "description": "Last sequence number of stream 'match-urls': counts every message ever published, unaffected by retention.",
+      "title": "matches total messages (ever)",
+      "description": "Last sequence number of stream 'matches': counts every message ever published, unaffected by retention.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -270,9 +270,9 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(jetstream_stream_last_seq{stream_name=\"match-urls\"})",
+          "expr": "max(jetstream_stream_last_seq{stream_name=\"matches\"})",
           "refId": "A",
-          "legendFormat": "match-urls"
+          "legendFormat": "matches"
         }
       ],
       "fieldConfig": {
@@ -325,8 +325,8 @@
     },
     {
       "type": "table",
-      "title": "Containers",
-      "description": "Containers per compose service (cAdvisor) that were seen in the last 60s. Services that ran within the time range but have no container now show 0 instances.",
+      "title": "Core stack containers",
+      "description": "Containers per compose service in the news-analysis machine (cAdvisor) that were seen in the last 60s. Services that ran within the time range but have no container now show 0 instances.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

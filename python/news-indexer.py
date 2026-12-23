@@ -18,6 +18,8 @@ from model import SearchDoc
 
 SUBJECT = "news.*"
 FETCH_TIMEOUT_SECONDS = 60
+MAX_DELIVERIES = 3
+RETRY_DELAY_SECONDS = 30
 
 logger = logging.getLogger(__name__)
 tracer = trace.get_tracer(__name__)
@@ -27,6 +29,32 @@ def extract_trace_context(msg: Msg):
     # Go writes canonical header names ("Traceparent"); the propagator looks up lowercase.
     headers = {key.lower(): value for key, value in (msg.headers or {}).items()}
     return propagate.extract(headers)
+
+
+async def retry_or_give_up(
+    msg: Msg,
+    url: str | None,
+    error: Exception,
+) -> None:
+    attempt = msg.metadata.num_delivered
+    if attempt < MAX_DELIVERIES:
+        logger.warning(
+            "Failed to index %s, attempt %d of %d: %s",
+            url,
+            attempt,
+            MAX_DELIVERIES,
+            error,
+        )
+        await msg.nak(delay=RETRY_DELAY_SECONDS)
+        return
+
+    logger.error(
+        "Giving up on indexing %s after %d attempts: %s",
+        url,
+        attempt,
+        error,
+    )
+    await msg.term()
 
 
 async def process(msg: Msg) -> None:
@@ -60,11 +88,12 @@ async def process(msg: Msg) -> None:
         except Exception as exc:
             span.record_exception(exc)
             span.set_status(trace.StatusCode.ERROR, "indexing failed")
-            logger.error(
-                "Failed to index %s; acknowledging anyway: %s",
+            await retry_or_give_up(
+                msg,
                 doc.url,
                 exc,
             )
+            return
 
         await msg.ack()
 

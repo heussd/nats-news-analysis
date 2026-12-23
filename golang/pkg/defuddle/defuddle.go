@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -24,7 +25,7 @@ var tracer = otel.Tracer("github.com/heussd/nats-news-analysis/pkg/defuddle")
 var DefuddleServer = utils.GetEnv("DEFUDDLE_SERVER", "http://loadbalancer:80")
 
 func init() {
-	fmt.Printf("Using %s...\n", DefuddleServer)
+	slog.Info("Using Defuddle server", "server", DefuddleServer)
 	for {
 		resp, err := http.Get(DefuddleServer + "/health")
 		if err == nil {
@@ -34,7 +35,7 @@ func init() {
 			}
 			err = fmt.Errorf("status %d", resp.StatusCode)
 		}
-		fmt.Printf("%v, waiting for %s to come up...\n", err, DefuddleServer)
+		slog.Info("Waiting for Defuddle server", "server", DefuddleServer, "error", err)
 		time.Sleep(5 * time.Second)
 	}
 }
@@ -89,7 +90,7 @@ func RetrieveFullText(ctx context.Context, url string) (news model.News, err err
 		if attempt == maxAttempts {
 			return news, fmt.Errorf("failed to retrieve full text after %d attempts: %w", attempt, err)
 		}
-		fmt.Printf("Defuddle request for %s failed (%v), retrying in %s...\n", url, err, backoff)
+		slog.WarnContext(ctx, "Defuddle request failed, retrying", "url", url, "backoff", backoff, "error", err)
 		select {
 		case <-time.After(backoff):
 		case <-ctx.Done():

@@ -2,6 +2,9 @@ package feed
 
 import (
 	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/SlyMarbo/rss"
@@ -29,6 +32,29 @@ func TestTechMeme(t *testing.T) {
 	first := res[0]
 	assert.NotEmpty(t, first)
 	assert.NotContains(t, first, "https://www.techmeme.com")
+}
+
+func TestLinksSurroundedByLineBreaks(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(
+		w http.ResponseWriter,
+		r *http.Request,
+	) {
+		_, _ = io.WriteString(w, `<rss version="2.0"><channel><title>Feed</title>
+			<item><title>Absolute</title><guid>1</guid><link>
+https://example.com/absolute
+</link></item>
+			<item><title>Relative</title><guid>2</guid><link>
+relative
+</link></item>
+		</channel></rss>`)
+	}))
+	defer server.Close()
+
+	expected := []string{
+		"https://example.com/absolute",
+		server.URL + "/relative",
+	}
+	assert.Equal(t, expected, fetchNoErr(t, server.URL))
 }
 
 func TestError(t *testing.T) {

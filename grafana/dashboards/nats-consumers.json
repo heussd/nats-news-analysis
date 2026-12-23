@@ -480,7 +480,7 @@
           },
           "expr": "jetstream_consumer_num_pending{stream_name=\"$stream\", consumer_name=~\"$consumer\"}",
           "refId": "A",
-          "legendFormat": "{{consumer_name}}",
+          "legendFormat": "{{stream_name}}/{{consumer_name}}",
           "instant": true
         }
       ],
@@ -547,7 +547,7 @@
           },
           "expr": "jetstream_consumer_num_waiting{stream_name=\"$stream\", consumer_name=~\"$consumer\"}",
           "refId": "A",
-          "legendFormat": "{{consumer_name}}",
+          "legendFormat": "{{stream_name}}/{{consumer_name}}",
           "instant": true
         }
       ],
@@ -606,7 +606,7 @@
           },
           "expr": "jetstream_consumer_last_delivery_seconds{stream_name=\"$stream\", consumer_name=~\"$consumer\"}",
           "refId": "A",
-          "legendFormat": "{{consumer_name}}",
+          "legendFormat": "{{stream_name}}/{{consumer_name}}",
           "instant": true
         }
       ],
@@ -673,7 +673,7 @@
           },
           "expr": "jetstream_consumer_num_pending{stream_name=\"$stream\", consumer_name=~\"$consumer\"}",
           "refId": "A",
-          "legendFormat": "{{consumer_name}}"
+          "legendFormat": "{{stream_name}}/{{consumer_name}}"
         }
       ],
       "fieldConfig": {
@@ -734,7 +734,7 @@
           },
           "expr": "jetstream_consumer_num_ack_pending{stream_name=\"$stream\", consumer_name=~\"$consumer\"}",
           "refId": "A",
-          "legendFormat": "{{consumer_name}}"
+          "legendFormat": "{{stream_name}}/{{consumer_name}}"
         }
       ],
       "fieldConfig": {
@@ -795,7 +795,7 @@
           },
           "expr": "rate(jetstream_consumer_delivered_consumer_seq{stream_name=\"$stream\", consumer_name=~\"$consumer\"}[$__rate_interval]) * 60",
           "refId": "A",
-          "legendFormat": "delivered {{consumer_name}}"
+          "legendFormat": "delivered {{stream_name}}/{{consumer_name}}"
         },
         {
           "datasource": {
@@ -804,7 +804,7 @@
           },
           "expr": "rate(jetstream_consumer_ack_floor_consumer_seq{stream_name=\"$stream\", consumer_name=~\"$consumer\"}[$__rate_interval]) * 60",
           "refId": "B",
-          "legendFormat": "acked {{consumer_name}}"
+          "legendFormat": "acked {{stream_name}}/{{consumer_name}}"
         },
         {
           "datasource": {
@@ -874,7 +874,7 @@
           },
           "expr": "jetstream_consumer_num_waiting{stream_name=\"$stream\", consumer_name=~\"$consumer\"}",
           "refId": "A",
-          "legendFormat": "waiting {{consumer_name}}"
+          "legendFormat": "waiting {{stream_name}}/{{consumer_name}}"
         },
         {
           "datasource": {
@@ -883,7 +883,7 @@
           },
           "expr": "jetstream_consumer_num_redelivered{stream_name=\"$stream\", consumer_name=~\"$consumer\"}",
           "refId": "B",
-          "legendFormat": "redelivered {{consumer_name}}"
+          "legendFormat": "redelivered {{stream_name}}/{{consumer_name}}"
         }
       ],
       "fieldConfig": {
@@ -941,7 +941,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "jetstream_consumer_num_pending{stream_name=\"$stream\", consumer_name=~\"$consumer\"}",
+          "expr": "label_join(sum by (stream_name, consumer_name) (jetstream_consumer_num_pending{stream_name=\"$stream\", consumer_name=~\"$consumer\"}), \"queue_consumer\", \"/\", \"stream_name\", \"consumer_name\")",
           "refId": "A",
           "legendFormat": "",
           "instant": true,
@@ -952,7 +952,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "jetstream_consumer_num_ack_pending{stream_name=\"$stream\", consumer_name=~\"$consumer\"}",
+          "expr": "label_join(sum by (stream_name, consumer_name) (jetstream_consumer_num_ack_pending{stream_name=\"$stream\", consumer_name=~\"$consumer\"}), \"queue_consumer\", \"/\", \"stream_name\", \"consumer_name\")",
           "refId": "B",
           "legendFormat": "",
           "instant": true,
@@ -963,7 +963,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "jetstream_consumer_num_redelivered{stream_name=\"$stream\", consumer_name=~\"$consumer\"}",
+          "expr": "label_join(sum by (stream_name, consumer_name) (jetstream_consumer_num_redelivered{stream_name=\"$stream\", consumer_name=~\"$consumer\"}), \"queue_consumer\", \"/\", \"stream_name\", \"consumer_name\")",
           "refId": "C",
           "legendFormat": "",
           "instant": true,
@@ -974,7 +974,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "jetstream_consumer_num_waiting{stream_name=\"$stream\", consumer_name=~\"$consumer\"}",
+          "expr": "label_join(sum by (stream_name, consumer_name) (jetstream_consumer_num_waiting{stream_name=\"$stream\", consumer_name=~\"$consumer\"}), \"queue_consumer\", \"/\", \"stream_name\", \"consumer_name\")",
           "refId": "D",
           "legendFormat": "",
           "instant": true,
@@ -985,7 +985,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "jetstream_consumer_delivered_stream_seq{stream_name=\"$stream\", consumer_name=~\"$consumer\"}",
+          "expr": "label_join(sum by (stream_name, consumer_name) (jetstream_consumer_delivered_stream_seq{stream_name=\"$stream\", consumer_name=~\"$consumer\"}), \"queue_consumer\", \"/\", \"stream_name\", \"consumer_name\")",
           "refId": "E",
           "legendFormat": "",
           "instant": true,
@@ -996,7 +996,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "jetstream_consumer_ack_floor_stream_seq{stream_name=\"$stream\", consumer_name=~\"$consumer\"}",
+          "expr": "label_join(sum by (stream_name, consumer_name) (jetstream_consumer_ack_floor_stream_seq{stream_name=\"$stream\", consumer_name=~\"$consumer\"}), \"queue_consumer\", \"/\", \"stream_name\", \"consumer_name\")",
           "refId": "F",
           "legendFormat": "",
           "instant": true,
@@ -1007,7 +1007,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "jetstream_consumer_last_delivery_seconds{stream_name=\"$stream\", consumer_name=~\"$consumer\"}",
+          "expr": "label_join(sum by (stream_name, consumer_name) (jetstream_consumer_last_delivery_seconds{stream_name=\"$stream\", consumer_name=~\"$consumer\"}), \"queue_consumer\", \"/\", \"stream_name\", \"consumer_name\")",
           "refId": "G",
           "legendFormat": "",
           "instant": true,
@@ -1024,7 +1024,7 @@
           "options": {
             "include": {
               "names": [
-                "consumer_name",
+                "queue_consumer",
                 "Value #A",
                 "Value #B",
                 "Value #C",
@@ -1040,7 +1040,7 @@
           "id": "organize",
           "options": {
             "renameByName": {
-              "consumer_name": "Consumer",
+              "queue_consumer": "Consumer",
               "Value #A": "Pending",
               "Value #B": "Ack pending",
               "Value #C": "Redelivered",

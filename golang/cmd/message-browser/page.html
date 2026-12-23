@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}</title>
+<script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.11/dist/htmx.min.js"
+  integrity="sha384-2OatzQy1H+Zd/IIrjr1TcuDGqLXeHhbooAyJY1KdQMKnr4LZ22k31GBLdYKHmVjg"
+  crossorigin="anonymous" defer></script>
+<script>
+  // Start at the top after a reload. A restored scroll position would lie further down once read
+  // stories are hidden, and mark stories as read that were never seen.
+  history.scrollRestoration = "manual";
+
+  // Read state per article URL, kept in this browser. Taken over from daily-digest.html.
+  const READ_KEY = "message-browser-read";
+  const READ_LIMIT = 10000;
+  const readIds = new Set(JSON.parse(localStorage.getItem(READ_KEY) || "[]"));
+  const markRead = (story, on) => {
+    story.classList.toggle("read", on);
+    if (!on) story.classList.remove("was-read");
+    readIds[on ? "add" : "delete"](story.dataset.id);
+    localStorage.setItem(READ_KEY, JSON.stringify([...readIds].slice(-READ_LIMIT)));
+  };
+  // A story counts as read once its end scrolls from below to above the top fifth of the window.
+  // Only a crossing counts: hidden stories (no height) are never marked, and stories that appear
+  // above the line (filter switched on, marked unread, layout shift) are not marked until they cross it again.
+  let lastBottom = new WeakMap();
+  const checkRead = (measureOnly) => {
+    const line = innerHeight * 0.2;
+    for (const story of document.querySelectorAll("article[data-id]:not(.read)")) {
+      const box = story.getBoundingClientRect();
+      if (!box.height) { lastBottom.delete(story); continue; }
+      if (!measureOnly && lastBottom.get(story) > line && box.bottom <= line) markRead(story, true);
+      else lastBottom.set(story, box.bottom);
+    }
+  };
+
+  // Runs on page load and whenever endless scrolling appends stories, but only once per story:
+  // stories read since then stay visible, so the page does not jump.
+  const restored = new WeakSet();
+  const restoreRead = () => {
+    const added = [...document.querySelectorAll("article[data-id]")].filter(story => !restored.has(story));
+    if (!added.length) return;
+    for (const story of added) {
+      restored.add(story);
+      const read = readIds.has(story.dataset.id);
+      story.classList.toggle("read", read);
+      story.classList.toggle("was-read", read);
+    }
+    checkRead(true);
+  };
+  document.addEventListener("DOMContentLoaded", restoreRead);
+  // afterSwap comes before htmx checks whether the new "Older" link is visible.
+  document.addEventListener("htmx:afterSwap", restoreRead);
+
+  // Show the chosen model's analysis of a bookmark.
+  document.addEventListener("change", event => {
+    if (!event.target.matches(".models input")) return;
+    for (const part of event.target.closest("article").querySelectorAll("[data-analysis]")) {
+      part.hidden = part.dataset.analysis !== event.target.value;
+    }
+  });
+
+  // A filter or model change moves stories without scrolling; measure again, and let htmx
+  // see an "Older" link that became visible.
+  document.addEventListener("change", () => {
+    lastBottom = new WeakMap();
+    requestAnimationFrame(() => { checkRead(true); dispatchEvent(new Event("scroll")); });
+  });
+  let scheduled = false;
+  addEventListener("scroll", () => {
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(() => { scheduled = false; checkRead(false); });
+  }, { passive: true });
+
+  document.addEventListener("click", event => {
+    const eyebrow = event.target.closest("article[data-id] .eyebrow");
+    if (!eyebrow) return;
+    const story = eyebrow.closest("article");
+    markRead(story, !story.classList.contains("read"));
+  });
+</script>
+<style>
+  /* Look of daily-digest.html */
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff; --fg: #1d1d1f; --secondary: #6e6e73; --tertiary: #a1a1a6;
+    --sep: rgba(0, 0, 0, .08); --fill: #f5f5f7; --accent: #0071e3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #000; --fg: #f5f5f7; --secondary: #98989d; --tertiary: #636366;
+      --sep: rgba(255, 255, 255, .1); --fill: #1c1c1e; --accent: #2997ff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); -webkit-font-smoothing: antialiased;
+    font: 17px/1.47 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; letter-spacing: -0.022em; }
+  a { color: inherit; text-decoration: none; }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+  /* Bottom space lets the last story scroll far enough up to count as read */
+  .page { padding: 0 56px 85vh; }
+  .bar { position: sticky; top: 0; z-index: 2; height: 52px; display: flex; align-items: center; justify-content: space-between;
+    background: color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter: saturate(180%) blur(20px);
+    border-bottom: 1px solid var(--sep); margin: 0 -56px; padding: 0 56px; }
+  .bar nav { display: flex; gap: 16px; font-size: 15px; font-weight: 600; }
+  .bar nav a { color: var(--tertiary); }
+  .bar nav a[aria-current] { color: var(--fg); }
+  .filter { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--secondary); cursor: pointer; }
+  .filter input { margin: 0; accent-color: var(--accent); }
+
+  .intro { max-width: 1000px; margin: 56px auto 8px; }
+  .intro h1 { font: 700 40px/1.1 -apple-system, "SF Pro Display", sans-serif; letter-spacing: -0.03em; margin: 0; }
+
+  article { width: 100%; max-width: 1000px; margin: 0 auto; padding: 40px 0; border-bottom: 1px solid var(--sep);
+    overflow-wrap: anywhere; }
+  .eyebrow { font-size: 14px; color: var(--secondary); letter-spacing: -0.01em; }
+  h2 { font: 600 28px/1.18 -apple-system, "SF Pro Display", sans-serif; letter-spacing: -0.025em; margin: 6px 0 10px; text-wrap: balance; }
+  h2 a:hover { color: var(--accent); }
+  .summary p { margin: 0 0 8px; }
+  p.summary { margin: 0; }
+
+  /* Analysed bookmarks: the digest's two columns, takeaways and side boxes */
+  article.analysed { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 48px; }
+  .learn { list-style: none; margin: 16px 0 0; padding: 0; }
+  .learn li { padding: 10px 0 10px 28px; border-top: 1px solid var(--sep); position: relative; font-size: 15px; }
+  .learn li::before { content: ""; position: absolute; left: 4px; top: 17px; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--tertiary); }
+  .models { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; padding: 0; border: 0; }
+  .models label { padding: 2px 10px; border-radius: 999px; background: var(--fill); font-size: 13px; color: var(--secondary); cursor: pointer; }
+  .models label:has(:checked) { background: var(--accent); color: #fff; }
+  .models label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .models input { position: absolute; opacity: 0; }
+  .take, .try { background: var(--fill); border-radius: 18px; padding: 20px 22px; font-size: 15px; line-height: 1.5; }
+  .take h3, .try h3 { font-size: 15px; font-weight: 600; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .take p { margin: 0; }
+  .try { margin-top: 12px; }
+  .try pre { margin: 0; }
+  @media (max-width: 1180px) { article.analysed { grid-template-columns: 1fr; gap: 20px; } }
+  pre { margin: 6px 0; white-space: pre-wrap; font: 13px/1.5 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0; }
+  .foot { margin-top: 18px; display: flex; gap: 16px; align-items: center; font-size: 14px; color: var(--secondary); min-width: 0; }
+  .foot > a { color: var(--accent); white-space: nowrap; }
+  .foot > a:hover { text-decoration: underline; }
+  .foot > a.raindrop { color: var(--secondary); }
+  .foot > a.raindrop:hover { color: var(--accent); }
+
+  .tags { display: flex; flex-wrap: wrap; gap: 0 12px; margin: 0; padding: 0; list-style: none; color: var(--tertiary); min-width: 0; }
+  .tags li { max-width: 28ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: default; }
+
+  .older { display: block; max-width: 1000px; margin: 40px auto 0; text-align: center; color: var(--accent); }
+  .empty { max-width: 1000px; margin: 40px auto; color: var(--secondary); }
+
+  article[data-id] .eyebrow { cursor: pointer; }
+  .read .eyebrow::after { content: " · Read"; }
+  article { transition: opacity .4s; }
+  article.read { opacity: .4; }
+  /* "Hide read" hides stories that were already read when they were loaded */
+  body:has(#hide-read:checked) article.was-read { display: none; }
+
+  @media (max-width: 820px) { .page { padding: 0 20px 85vh; } .bar { margin: 0 -20px; padding: 0 20px; } .foot { flex-wrap: wrap; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+<div class="bar">
+  <nav>
+    <a href="/"{{if eq .Path "/"}} aria-current="page"{{end}}>News</a>
+    <a href="/bookmarks"{{if eq .Path "/bookmarks"}} aria-current="page"{{end}}>Bookmarks</a>
+  </nav>
+  <label class="filter"><input type="checkbox" id="hide-read" checked autocomplete="off"> Hide read</label>
+</div>
+<header class="intro"><h1>{{.Title}}</h1></header>
+
+<main>
+{{range .Articles}}
+<article{{with .ReadID}} data-id="{{.}}"{{end}}{{if .Analyses}} class="analysed"{{end}}>
+  {{if .Undecodable}}
+  <div class="eyebrow">queued {{.Queued.Format "2 Jan 2006, 15:04 MST"}} · #{{.Seq}} · cannot be decoded</div>
+  <pre>{{.Undecodable}}</pre>
+  {{else}}
+  <div>
+  {{if .Analyses}}
+  {{template "readings" .}}
+  {{else}}
+  <div class="eyebrow">
+    {{.News.Site}} · {{.News.Language}}
+    {{template "dates" .}}
+  </div>
+  <h2><a href="{{.URL}}" target="_blank" rel="noopener">{{or .News.Title .URL}}</a></h2>
+  {{with .News.Description}}<p class="summary">{{.}}</p>{{end}}
+  {{end}}
+  <div class="foot">
+    <a href="{{.URL}}" target="_blank" rel="noopener" title="{{.URL}}">Read on {{.News.Domain}} ›</a>
+    {{with .Bookmark}}{{with .RaindropID}}<a class="raindrop" href="https://app.raindrop.io/my/0/item/{{.}}/edit" target="_blank" rel="noopener" title="Open in Raindrop to favorite or tag">☆ Favorite or tag</a>{{end}}{{end}}
+    <ul class="tags" aria-label="Details">
+      {{with .Bookmark}}
+      {{range .Keywords}}<li title="{{.Text}}">{{.Text}}</li>{{end}}
+      {{end}}
+      {{if eq (len .Analyses) 1}}{{with index .Analyses 0}}<li title="{{.ModelIdentifier}}">{{.ModelIdentifier}}</li>{{end}}{{end}}
+      {{with .News.Author}}<li title="{{.}}">{{.}}</li>{{end}}
+      {{with .News.WordCount}}<li>{{.}} words</li>{{end}}
+      <li>#{{.Seq}}</li>
+    </ul>
+  </div>
+  </div>
+  {{range $index, $analysis := .Analyses}}
+  <aside data-analysis="{{$index}}"{{if $index}} hidden{{end}}>
+    {{with .Assessment}}<div class="take"><h3>Assessment</h3>{{markdown .}}</div>{{end}}
+    {{with .SuggestedPrompt}}<div class="try"><h3>Suggested prompt</h3><pre>{{.}}</pre></div>{{end}}
+  </aside>
+  {{end}}
+  {{end}}
+</article>
+{{else}}
+<p class="empty">No messages.</p>
+{{end}}
+{{if .Before}}
+<!-- Endless scrolling: once visible, this link is replaced by the next page's articles and link. -->
+<a class="older" href="{{.Path}}?before={{.Before}}"
+  hx-get="{{.Path}}?before={{.Before}}"
+  hx-trigger="revealed"
+  hx-select="main > *"
+  hx-swap="outerHTML">Older ›</a>
+{{end}}
+
+</main>
+
+</div>
+</body>
+</html>
+
+{{define "dates"}}
+{{with .Published}} · published {{.}}{{end}}
+· queued {{.Queued.Format "2 Jan 2006, 15:04 MST"}}
+{{end}}
+
+<!-- The main column of an analysed bookmark: one block per model, only the chosen one visible. -->
+{{define "readings"}}
+{{if gt (len .Analyses) 1}}{{template "models" .}}{{end}}
+{{range $index, $analysis := .Analyses}}
+<div data-analysis="{{$index}}"{{if $index}} hidden{{end}}>
+  <div class="eyebrow">
+    {{.Verdict}} · {{.Evidence}} · {{$.News.Domain}}
+    {{template "dates" $}}
+  </div>
+  <h2><a href="{{$.URL}}" target="_blank" rel="noopener">{{if .Headline}}{{markdownLine .Headline}}{{else}}{{or $.News.Title $.URL}}{{end}}</a></h2>
+  <div class="summary">{{markdown .Summary}}</div>
+  <ul class="learn">
+    {{range .Takeaways}}<li>{{markdownLine .}}</li>{{end}}
+  </ul>
+</div>
+{{end}}
+{{end}}
+
+<!-- autocomplete="off": a reload must not restore a choice which the visible block does not match. -->
+{{define "models"}}
+<fieldset class="models" aria-label="Model">
+  {{range $index, $analysis := .Analyses}}
+  <label><input type="radio" name="model-{{$.Seq}}" value="{{$index}}"{{if not $index}} checked{{end}} autocomplete="off">{{.ModelIdentifier}}</label>
+  {{end}}
+</fieldset>
+{{end}}

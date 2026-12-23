@@ -1,8 +1,6 @@
 services:
   feed-feeder:
     profiles: [ "disabled" ]
-  n-gram-analysis:
-    profiles: [ "disabled" ]
   article-feeder:
     profiles: [ "disabled" ]
   news-feeder:

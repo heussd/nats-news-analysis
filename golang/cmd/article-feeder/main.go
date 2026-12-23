@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"fmt"
+	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
@@ -30,11 +30,11 @@ func main() {
 			var err error
 			if articleUrls, err = feed.FetchFeedAndExtractArticleUrls(ctx, feedURL); err != nil {
 				tracing.Error(ctx, err)
-				fmt.Printf("error fetching %s: %v", feedURL, err)
+				slog.ErrorContext(ctx, "Failed to fetch feed", "url", feedURL, "error", err)
 				return
 			}
 
-			fmt.Printf("Found %d articles in %s\n", len(articleUrls), feedURL)
+			slog.InfoContext(ctx, "Found articles", "count", len(articleUrls), "url", feedURL)
 			for _, articleURL := range articleUrls {
 				if _, err := queue.Publish(
 					ctx,
@@ -51,7 +51,7 @@ func main() {
 					},
 				); err != nil {
 					tracing.Error(ctx, err)
-					fmt.Printf("Failed to publish article URL %s: %v", articleURL, err)
+					slog.ErrorContext(ctx, "Failed to publish article URL", "url", articleURL, "error", err)
 				}
 			}
 		},
