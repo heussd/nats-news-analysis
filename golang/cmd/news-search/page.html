@@ -110,11 +110,15 @@
             letter-spacing: 0.12em;
             font-weight: 700;
             user-select: none;
-            text-transform: uppercase;
             color: var(--accent);
             text-shadow: 0 0 8px rgba(63, 255, 131, 0.8), 0 0 24px rgba(63, 255, 131, 0.35);
             position: relative;
             z-index: 1;
+        }
+
+        .brand a {
+            color: inherit;
+            text-decoration: none;
         }
 
         .search-wrap {
@@ -164,26 +168,6 @@
             color: #5f9f6f;
         }
 
-        .top-input {
-            width: 68px;
-            height: 34px;
-            border: 1px solid var(--line);
-            border-radius: 8px;
-            padding: 0 8px;
-            outline: none;
-            color: var(--muted);
-            background: rgba(4, 14, 8, 0.92);
-            font-size: 0.86rem;
-            caret-color: var(--accent);
-            text-align: center;
-            font-family: inherit;
-        }
-
-        .top-input:focus {
-            border-color: var(--line-strong);
-            box-shadow: inset 0 0 0 1px rgba(103, 255, 152, 0.28);
-        }
-
         .filter-row {
             margin-top: 10px;
         }
@@ -231,11 +215,6 @@
         button:hover {
             transform: translateY(-1px);
             box-shadow: 0 8px 22px rgba(63, 255, 131, 0.28);
-        }
-
-        button:disabled {
-            opacity: 0.65;
-            cursor: wait;
         }
 
         .status {
@@ -353,21 +332,39 @@
         .error {
             color: var(--error);
         }
+
+        .more,
+        .caught-up {
+            display: block;
+            margin-top: 30px;
+            text-align: center;
+            color: var(--muted);
+            position: relative;
+            z-index: 1;
+        }
+
+        .more {
+            color: var(--url);
+        }
+
+        [hidden] {
+            display: none;
+        }
     </style>
 </head>
 
 <body>
     <div class="wrap">
-        <h1 class="brand">knock knock neo</h1>
+        <h1 class="brand"><a href="/">Knock, Knock, Neo</a></h1>
 
         <form id="search-form" class="search-wrap">
             <div class="search-row">
-                <input id="query" class="search-input" name="q" placeholder="Search news" required autocomplete="off" />
-                <input id="top" class="top-input" name="n" type="text" inputmode="numeric" pattern="[0-9]*"
-                    maxlength="3" value="10" title="Number of results" />
+                <input id="query" class="search-input" name="q" placeholder="Search news" required autofocus autocomplete="off"
+                    autocorrect="off" autocapitalize="off" spellcheck="false" />
             </div>
             <div class="filter-row">
-                <input id="base-url" class="filter-input" name="u" placeholder="Optional base URL filter (u)" />
+                <input id="base-url" class="filter-input" name="u" placeholder="Optional base URL filter (u)" autocomplete="off"
+                    autocorrect="off" autocapitalize="off" spellcheck="false" />
             </div>
             <div class="actions">
                 <button id="submit" type="submit">Search</button>
@@ -376,16 +373,24 @@
 
         <div id="status" class="status"></div>
         <section id="results" class="results" aria-live="polite"></section>
+        <!-- Endless scrolling: loads the next results once visible; a click retries after an error. -->
+        <a id="more" class="more" href="#" hidden>More ›</a>
+        <p id="caught-up" class="caught-up" hidden>You’re all caught up.</p>
     </div>
 
     <script>
         const form = document.getElementById("search-form");
         const queryInput = document.getElementById("query");
-        const topInput = document.getElementById("top");
+        const PAGE_SIZE = 5;
+        // Every search asks Ollama for an embedding, so wait for a pause in typing.
+        const TYPING_PAUSE_MS = 300;
         const baseUrlInput = document.getElementById("base-url");
-        const submitBtn = document.getElementById("submit");
         const status = document.getElementById("status");
         const results = document.getElementById("results");
+        const more = document.getElementById("more");
+        const caughtUp = document.getElementById("caught-up");
+        // As the server's limit on the offset.
+        const MAX_OFFSET = 10000;
         const MATRIX_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&*+-/=";
         const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -463,12 +468,7 @@
             return Math.max(4, Math.min(100, ratio * 100));
         }
 
-        function renderResults(items) {
-            if (!items.length) {
-                results.innerHTML = '<p class="empty">No results found.</p>';
-                return;
-            }
-
+        function baselineScore(items) {
             const firstScore = typeof items[0]?.["@search.score"] === "number"
                 ? items[0]["@search.score"]
                 : 0;
@@ -476,8 +476,12 @@
                 const score = typeof item?.["@search.score"] === "number" ? item["@search.score"] : 0;
                 return Math.max(max, score);
             }, 0);
-            const scoreBaseline = firstScore > 0 ? firstScore : maxScore;
+            return firstScore > 0 ? firstScore : maxScore;
+        }
 
+        // Appends the items and returns the added elements.
+        function appendResults(items, scoreBaseline) {
+            const knownCount = results.children.length;
             const html = items.map((item) => {
                 const url = pick(item, ["url", "link", "sourceUrl", "source_url"]);
                 const title = pick(item, ["title", "name", "headline"]) || (url || "Untitled result");
@@ -537,15 +541,17 @@
                 return articleHtml;
             }).join("");
 
-            results.innerHTML = html;
+            results.insertAdjacentHTML("beforeend", html);
+            return Array.from(results.children).slice(knownCount);
         }
 
-        function animateMatrixText() {
+        function animateMatrixText(added) {
             if (prefersReducedMotion.matches) {
                 return;
             }
 
-            const targets = Array.from(results.querySelectorAll(".result-url, .result-title-text, .result-snippet, .meta-text"))
+            const targets = added
+                .flatMap((element) => Array.from(element.querySelectorAll(".result-url, .result-title-text, .result-snippet, .meta-text")))
                 .slice(0, 72);
 
             const baseDurationMs = 210;
@@ -595,30 +601,9 @@
             });
         }
 
-        function normalizeTop(rawValue) {
-            const text = String(rawValue ?? "");
-            const match = text.match(/\d+/);
-            const numeric = Number(match ? match[0] : 10);
-            if (!Number.isFinite(numeric)) {
-                return 10;
-            }
-            return Math.min(200, Math.max(1, Math.round(numeric)));
-        }
-
-        topInput.addEventListener("input", () => {
-            const digitsOnly = topInput.value.replace(/\D+/g, "").slice(0, 3);
-            topInput.value = digitsOnly;
-        });
-
-        topInput.addEventListener("blur", () => {
-            const normalized = normalizeTop(topInput.value);
-            topInput.value = String(normalized);
-        });
-
-        function updatePageParams(q, n, u) {
+        function updatePageParams(q, u) {
             const params = new URLSearchParams();
             params.set("q", q);
-            params.set("n", String(n));
             if (u) {
                 params.set("u", u);
             }
@@ -627,74 +612,177 @@
             window.history.replaceState({}, "", nextUrl);
         }
 
-        async function runSearch(q, n, u, syncUrl = true) {
+        // The search being shown; a new one replaces it, so late responses of the old one are dropped.
+        let current = null;
+
+        async function fetchItems(search) {
+            const params = new URLSearchParams(search.params);
+            params.set("offset", String(search.offset));
+            const response = await fetch(`/search?${params.toString()}`);
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data?.detail || "Search failed");
+            }
+            return getItems(data);
+        }
+
+        // Pages are ranked anew each time, so an earlier result can come back.
+        function unseen(search, items) {
+            return items.filter((item) => {
+                if (!item.url) {
+                    return true;
+                }
+                const isNew = !search.seen.has(item.url);
+                search.seen.add(item.url);
+                return isNew;
+            });
+        }
+
+        function showMore(hasMore) {
+            more.hidden = !hasMore;
+            caughtUp.hidden = hasMore;
+            if (hasMore) {
+                // Observing anew reports the link again if it is still visible.
+                moreObserver.unobserve(more);
+                moreObserver.observe(more);
+            }
+        }
+
+        function showPage(search, items) {
+            const fresh = unseen(search, items);
+            if (search.offset === 0) {
+                // The previous results stay until now, so typing does not make the page flicker.
+                results.innerHTML = "";
+                search.baseline = baselineScore(items);
+                document.body.classList.add("has-results");
+            }
+            search.offset += PAGE_SIZE;
+            status.textContent = "";
+
+            if (search.offset === PAGE_SIZE && !items.length) {
+                results.innerHTML = '<p class="empty">No results found.</p>';
+                return;
+            }
+            animateMatrixText(appendResults(fresh, search.baseline));
+            showMore(items.length === PAGE_SIZE && search.offset <= MAX_OFFSET);
+        }
+
+        function showError(search, error) {
+            document.body.classList.add("has-results");
+            status.textContent = "Search failed";
+            if (search.offset === 0) {
+                results.innerHTML = `<p class="error">${escapeHtml(error)}</p>`;
+            }
+        }
+
+        async function loadPage(search) {
+            if (!search || search !== current || search.loading) {
+                return;
+            }
+            search.loading = true;
+            let items;
+            let failure;
+            try {
+                items = await fetchItems(search);
+            } catch (error) {
+                failure = error;
+            }
+            // Cleared before rendering, which may ask for the next page right away.
+            search.loading = false;
+            if (search !== current) {
+                return;
+            }
+            if (failure) {
+                showError(search, failure);
+                return;
+            }
+            showPage(search, items);
+        }
+
+        const moreObserver = new IntersectionObserver(([link]) => {
+            if (link.isIntersecting) {
+                loadPage(current);
+            }
+        }, { rootMargin: "200px" });
+
+        more.addEventListener("click", (event) => {
+            event.preventDefault();
+            loadPage(current);
+        });
+
+        function clearSearch() {
+            current = null;
+            status.textContent = "";
+            results.innerHTML = "";
+            more.hidden = true;
+            caughtUp.hidden = true;
+            moreObserver.unobserve(more);
+            window.history.replaceState({}, "", window.location.pathname);
+        }
+
+        async function runSearch(q, u, syncUrl = true) {
             if (!q) {
+                clearSearch();
                 return;
             }
 
-            queryInput.value = q;
-            const normalizedTop = normalizeTop(n);
-            topInput.value = String(normalizedTop);
             if (syncUrl) {
-                updatePageParams(q, normalizedTop, u);
+                updatePageParams(q, u);
             }
 
-            submitBtn.disabled = true;
             status.textContent = "Searching...";
-            results.innerHTML = "";
+            more.hidden = true;
+            caughtUp.hidden = true;
+            moreObserver.unobserve(more);
 
             const params = new URLSearchParams();
             params.set("q", q);
-            params.set("n", String(normalizedTop));
+            params.set("n", String(PAGE_SIZE));
             if (u) {
                 params.set("u", u);
             }
 
-            try {
-                const response = await fetch(`/search?${params.toString()}`);
-                const data = await response.json();
-                if (!response.ok) {
-                    throw new Error(data?.detail || "Search failed");
-                }
-
-                const items = getItems(data);
-                document.body.classList.add("has-results");
-                status.textContent = `${items.length} result${items.length === 1 ? "" : "s"}`;
-                renderResults(items);
-                animateMatrixText();
-            } catch (error) {
-                document.body.classList.add("has-results");
-                status.textContent = "Search failed";
-                results.innerHTML = `<p class="error">${String(error)}</p>`;
-            } finally {
-                submitBtn.disabled = false;
-            }
+            current = {
+                params,
+                offset: 0,
+                baseline: 0,
+                seen: new Set(),
+                loading: false,
+            };
+            await loadPage(current);
         }
 
-        form.addEventListener("submit", async (event) => {
+        function searchNow() {
+            clearTimeout(typingTimer);
+            runSearch(queryInput.value.trim(), baseUrlInput.value.trim());
+        }
+
+        let typingTimer;
+
+        function searchAfterPause() {
+            clearTimeout(typingTimer);
+            typingTimer = setTimeout(searchNow, TYPING_PAUSE_MS);
+        }
+
+        queryInput.addEventListener("input", searchAfterPause);
+        baseUrlInput.addEventListener("input", searchAfterPause);
+
+        form.addEventListener("submit", (event) => {
             event.preventDefault();
-
-            const query = queryInput.value.trim();
-            if (!query) {
-                return;
-            }
-
-            await runSearch(query, topInput.value, baseUrlInput.value.trim(), true);
+            searchNow();
         });
 
         const pageParams = new URLSearchParams(window.location.search);
         const initialQ = (pageParams.get("q") || pageParams.get("query") || "").trim();
-        const initialN = normalizeTop(pageParams.get("n") || pageParams.get("top") || "10");
         const initialU = (pageParams.get("u") || pageParams.get("baseUrl") || "").trim();
 
         if (initialQ) {
             queryInput.value = initialQ;
         }
-        topInput.value = String(initialN);
         baseUrlInput.value = initialU;
 
         if (initialQ) {
-            runSearch(initialQ, initialN, initialU, false);
+            runSearch(initialQ, initialU, false);
         }
     </script>
 </body>

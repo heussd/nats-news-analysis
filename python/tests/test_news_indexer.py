@@ -57,7 +57,7 @@ def test_indexes_go_news_message_and_acks():
 
     asyncio.run(news_indexer.process(msg))
 
-    [document] = qdrant.query_by_base_url("golang.example")
+    [document], _ = qdrant.client.scroll(qdrant.COLLECTION_NAME)
     assert document.payload["excerpt"] == "Short description"
     assert document.payload["content"] == "Full text"
     assert document.payload["date"] == "2026-09-01T00:00:00Z"

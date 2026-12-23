@@ -11,10 +11,6 @@ services:
     profiles: [ "disabled" ]
   news-indexer:
     profiles: [ "disabled" ]
-  search-mcp-server:
-    profiles: [ "disabled" ]
-  search-rest-server:
-    profiles: [ "disabled" ]
   devcontainer:
     build:
       context: ./golang/

@@ -2,7 +2,6 @@
     "name": "Python",
     "dockerComposeFile": [
         "../../compose.yml", // First file determines root
-        "../../compose.search.yml",
         "./compose.yml"
     ],
     "service": "devcontainer",

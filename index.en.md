@@ -21,7 +21,7 @@ The outcomes of this system are:
 
 1. A Raindrop.io collection with articles matching to keywords.
 1. An Azure AI Search index prepared for hybrid search on news.
-1. A REST- and MCP-Server that allows consuming the search index with an agent.
+1. A web page and REST API to search the index.
 1. A Grafana dashboard with metrics.
 
 ## Involved services
@@ -41,8 +41,7 @@ All services are orchestrated and scaled with `compose.yml`. The `autoscaler` se
 | [nats-indexer](https://ghcr.io/heussd/nats-news-analysis/nats-indexer)                                         | Python   | Indexes news and their metadata.                                                           |
 | [raindrop-integration](https://ghcr.io/heussd/nats-news-analysis/raindrop-integration)                         | Golang   | Publishes matches on [raindrop.io](https://raindrop.io/).                                  |
 | [defuddle-server](https://ghcr.io/heussd/defuddle-server)                                                      | Node     | Retrieves full text of web pages.                                                          |
-| [search-rest-server](https://ghcr.io/heussd/nats-news-analysis/search-rest-server)                             | Python   | Provides a REST API for querying the Azure AI Search index.                                |
-| [search-mcp-server](https://ghcr.io/heussd/nats-news-analysis/search-mcp-server)                               | Python   | Provides an MCP server for consuming the search index with an agent.                       |
+| [news-search](https://ghcr.io/heussd/nats-news-analysis/news-search) | Golang | Web page and REST API on port 8001 for the hybrid search on the Qdrant index, with endless scrolling. Read-only and stateless. |
 
 ### Third party services
 

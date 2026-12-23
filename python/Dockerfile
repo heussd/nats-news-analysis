@@ -28,7 +28,6 @@ ENV PATH="/root/go/bin:${PATH}"
 
 FROM base AS build
 
-COPY static ./static
 COPY *.py ./
 
 # Sync the project
@@ -38,19 +37,6 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
-
-
-FROM build AS search-mcp-server
-
-# FastMCP's own Rich log handler would bypass the JSON handler from tracing.init.
-ENV FASTMCP_LOG_ENABLED=false
-
-CMD ["uv", "run", "mcp-server.py"]
-
-
-FROM build AS search-rest-server
-
-CMD ["uv", "run", "rest_server.py"]
 
 
 FROM build AS news-indexer

@@ -29,7 +29,6 @@ LOG_FORMATTER = JsonFormatter(
     },
     reserved_attrs=[
         *RESERVED_ATTRS,
-        "color_message",
         "otelServiceName",
         "otelSpanID",
         "otelTraceSampled",

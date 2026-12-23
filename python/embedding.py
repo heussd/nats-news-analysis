@@ -2,9 +2,9 @@ from ollama import Client
 from opentelemetry import trace
 
 MODEL = "embeddinggemma-2:270m"
-# Ollama does not apply the model's prompts; these are the "SearchQuery" and "Document"
-# prompts from google/embeddinggemma-2's config_sentence_transformers.json.
-QUERY_PROMPT = "task: search result | query: "
+# Ollama does not apply the model's prompts; this is the "Document" prompt from
+# google/embeddinggemma-2's config_sentence_transformers.json. Queries are embedded by
+# golang/cmd/news-search, which must use the same model.
 DOCUMENT_PROMPT = "title: none | text: "
 
 # Reads the server address from OLLAMA_HOST.
@@ -12,11 +12,7 @@ client = Client()
 tracer = trace.get_tracer(__name__)
 
 
-def embed(
-    text: str,
-    is_query: bool = False,
-) -> list[float]:
-    prompt = QUERY_PROMPT if is_query else DOCUMENT_PROMPT
+def embed(text: str) -> list[float]:
     # peer.service makes Ollama its own node in Tempo's service graph.
     with tracer.start_as_current_span(
         "embed",
@@ -29,14 +25,11 @@ def embed(
     ):
         response = client.embed(
             model=MODEL,
-            input=prompt + text,
+            input=DOCUMENT_PROMPT + text,
         )
     return response.embeddings[0]
 
 
 if __name__ == "__main__":
-    dense = embed(
-        "What causes the northern lights?",
-        is_query=True,
-    )
+    dense = embed("What causes the northern lights?")
     print(len(dense))

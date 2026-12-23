@@ -23,7 +23,7 @@ Die Ergebnisse dieses Systems sind:
 1. Eine Raindrop.io-Collection mit Artikeln, die auf Schlagworte oder Vorlieben passen.
 1. Eine Webseite zum Lesen der Nachrichten und Bookmarks.
 1. Ein Qdrant-Index, vorbereitet für hybride Suche auf Nachrichten.
-1. Ein REST- und MCP-Server, um den Suchindex mit einem Agenten zu nutzen.
+1. Eine Webseite und REST-API, um den Suchindex zu durchsuchen.
 1. Grafana-Dashboards mit Metriken, Logs und Traces.
 
 ## Beteiligte Services
@@ -55,8 +55,7 @@ Die Services sind in `compose.yml` beschrieben. Der Autoscaler ([autoscaler/auto
 | [raindrop-integration](https://ghcr.io/heussd/nats-news-analysis/raindrop-integration) | Golang  | Veröffentlicht Treffer auf [raindrop.io](https://raindrop.io/).                                  |
 | [message-browser](https://ghcr.io/heussd/nats-news-analysis/message-browser)           | Golang  | „Timm’s Daily Digest“ auf Port 8002: die Queue `bookmarks`, neueste zuerst, nach Tagen gruppiert, mit endlosem Scrollen und Gelesen-Markierungen im Browser. Leertaste und Umschalt+Leertaste springen zwischen Bookmarks, die Eingabetaste öffnet eines. Bei Bookmarks mit mehreren Analysen kann zwischen den Modellen gewechselt werden. Nur lesend und zustandslos. |
 | [defuddle-server](https://ghcr.io/heussd/defuddle-server)                              | Node    | Extrahiert den Volltext von Webseiten.                                                           |
-| [search-rest-server](https://ghcr.io/heussd/nats-news-analysis/search-rest-server)     | Python  | Stellt eine REST-API zum Abfragen des Qdrant-Index bereit.                                       |
-| [search-mcp-server](https://ghcr.io/heussd/nats-news-analysis/search-mcp-server)       | Python  | Stellt einen MCP-Server bereit, um den Suchindex mit einem Agenten zu nutzen.                    |
+| [news-search](https://ghcr.io/heussd/nats-news-analysis/news-search) | Golang | Webseite und REST-API auf Port 8001 für die hybride Suche im Qdrant-Index, mit endlosem Scrollen. Nur lesend und zustandslos. |
 
 ### Fremd-Services
 

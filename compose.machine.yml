@@ -37,3 +37,24 @@ services:
             logs: otlp # Logs arrive via OTLP, so Alloy must not read stdout too
         depends_on:
             - nats-server
+    news-search:
+        image: ghcr.io/heussd/nats-news-analysis/news-search:latest
+        build:
+            context: golang/.
+            args:
+                - MAIN=news-search
+            x-bake:
+                platforms:
+                    - linux/amd64
+                    - linux/arm64
+        restart: always
+        ports:
+            - '8001:8080' # Web page and REST API: search over the news
+        environment:
+            - QDRANT_SERVER=http://qdrant:6334 # gRPC
+            - OLLAMA_HOST=${OLLAMA_HOST} # Ollama runs on the Mac
+            - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318
+        labels:
+            logs: otlp
+        depends_on:
+            - qdrant

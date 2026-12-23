@@ -37,7 +37,6 @@ jobs:
                           - 'python/**'
                           - 'compose.yml'
                           - 'compose.override.yml'
-                          - 'compose.search.yml'
 
     bake:
         needs: changes
@@ -82,6 +81,7 @@ jobs:
                       raindrop-integration
                       message-browser
                       match-enhancer
+                      news-search
                   push: true
                   set: |
                       *.cache-from=type=gha
@@ -98,11 +98,8 @@ jobs:
                   files: |
                       compose.yml
                       compose.override.yml
-                      compose.search.yml
                   targets: |
                       news-indexer
-                      search-mcp-server
-                      search-rest-server
                   push: true
                   set: |
                       *.cache-from=type=gha

@@ -64,7 +64,7 @@ run_keyword_matcher() {
 
 run_news_indexer() {
     container run "$@" \
-        --memory 2G \
+        --memory 1G \
         --env "NATS_URL=$nats_url" \
         --env "OTEL_EXPORTER_OTLP_ENDPOINT=$otlp_endpoint" \
         --env "QDRANT_SERVER=http://$machine_ip:6333" \
