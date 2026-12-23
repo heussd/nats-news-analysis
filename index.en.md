@@ -16,12 +16,14 @@ The system has the following NATS queues:
 1. `news` - News texts and their metadata.
 1. `matches` - Positive matching articles: URL, matched keywords and news.
 1. `enhanced-matches` - Matches with an AI-generated summary.
+1. `bookmarks` - A match with all metadata, including a raindrop ID.
 
 The outcomes of this system are:
 
-1. A Raindrop.io collection with articles matching to keywords.
-1. An Azure AI Search index prepared for hybrid search on news.
-1. A web page and REST API to search the index.
+1. A Raindrop.io collection with articles matching to keywords or the like model.
+1. A Qdrant search index prepared for hybrid search on news.
+1. An Web-UI for reading bookmarks.
+2. An Web-UI for searching.
 1. A Grafana dashboard with metrics.
 
 ## Involved services
@@ -38,7 +40,7 @@ All services are orchestrated and scaled with `compose.yml`. The `autoscaler` se
 | [keyword-matcher](https://ghcr.io/heussd/nats-news-analysis/keyword-matcher)                                   | Golang   | Matches against keywords list.                                                             |
 | [message-browser](https://ghcr.io/heussd/nats-news-analysis/message-browser)                                   | Golang   | "Timm’s Daily Digest" on port 8002: the `bookmarks` queue, latest first, grouped by day, with endless scrolling and read marks kept in the browser. Space and Shift+Space jump between bookmarks, Return opens one. Bookmarks analysed by several models can be switched between them. Read-only and stateless. |
 | [match-enhancer](https://ghcr.io/heussd/nats-news-analysis/match-enhancer)                                     | Golang   | Summarises matched news with local Ollama models (`OLLAMA_MODELS`, one analysis per model) and publishes them to `enhanced-matches`. |
-| [nats-indexer](https://ghcr.io/heussd/nats-news-analysis/nats-indexer)                                         | Python   | Indexes news and their metadata.                                                           |
+| [news-indexer](https://ghcr.io/heussd/nats-news-analysis/news-indexer)                                         | Golang   | Indexes news and their metadata in Qdrant, in batches of `NATS_CONSUMER_BATCH_SIZE` (default 5). Only the first 8,000 characters or so are embedded. |
 | [raindrop-integration](https://ghcr.io/heussd/nats-news-analysis/raindrop-integration)                         | Golang   | Publishes matches on [raindrop.io](https://raindrop.io/).                                  |
 | [defuddle-server](https://ghcr.io/heussd/defuddle-server)                                                      | Node     | Retrieves full text of web pages.                                                          |
 | [news-search](https://ghcr.io/heussd/nats-news-analysis/news-search) | Golang | Web page and REST API on port 8001 for the hybrid search on the Qdrant index, with endless scrolling. Read-only and stateless. |
@@ -51,7 +53,7 @@ All services are orchestrated and scaled with `compose.yml`. The `autoscaler` se
 - [Prometheus](https://prometheus.io/) - Metrics & monitoring.
 - [Grafana Loki](https://grafana.com/oss/loki/) - Log aggregation.
 - [Grafana](https://grafana.com/grafana/) - Dashboard for metrics and stats.
-- [Watchtower](https://github.com/nicholas-fedor/watchtower) - Keep containers updated.
+
 
 ## Message queue for scaling
 

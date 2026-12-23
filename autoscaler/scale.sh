@@ -20,7 +20,7 @@ service="${1:?usage: $0 <service> <replicas|pull>}"
 replicas="${2:?usage: $0 <service> <replicas|pull>}"
 
 cd "$(dirname "$0")/.."
-source .env # KEYWORDS_FILE, OLLAMA_HOST, RAINDROP_*, URLS_FILE
+source .env # KEYWORDS_FILE, NATS_CONSUMER_BATCH_SIZE, OLLAMA_HOST, RAINDROP_*, URLS_FILE
 # Exported, so `--env` can pass it on without showing it in the process list.
 export RAINDROP_ACCESS_TOKEN
 
@@ -64,10 +64,11 @@ run_keyword_matcher() {
 
 run_news_indexer() {
     container run "$@" \
-        --memory 1G \
+        --memory 200M \
         --env "NATS_URL=$nats_url" \
+        --env "NATS_CONSUMER_BATCH_SIZE=${NATS_CONSUMER_BATCH_SIZE:-5}" \
         --env "OTEL_EXPORTER_OTLP_ENDPOINT=$otlp_endpoint" \
-        --env "QDRANT_SERVER=http://$machine_ip:6333" \
+        --env "QDRANT_SERVER=http://$machine_ip:6334" \
         --env "OLLAMA_HOST=$OLLAMA_HOST" \
         "$(image_of news-indexer)"
 }

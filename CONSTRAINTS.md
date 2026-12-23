@@ -14,4 +14,5 @@
 - The message browser keeps no state on the server or in NATS; browser `localStorage` is allowed
 - The message browser takes tags only from the NATS message (`keywords`); no other source
 - In dashboards, always label NATS consumers with their stream: `<stream>/<consumer>` (many consumers are named `default`)
+- Set NATS delivery policy and filter subject per consumer, never in shared defaults: an existing consumer rejects a changed policy
 - MUST use apple container. services in `compose.machine.yml` are in a container machine `news-analysis`. Other services mentioned in `compose.yml` are standalone container services.

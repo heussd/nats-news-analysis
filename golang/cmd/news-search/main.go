@@ -10,13 +10,12 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"os"
 	"os/signal"
-	"strconv"
 	"syscall"
 
 	"github.com/heussd/nats-news-analysis/internal/tracing"
+	"github.com/heussd/nats-news-analysis/internal/vectorsearch"
 	"github.com/heussd/nats-news-analysis/pkg/utils"
 	"github.com/ollama/ollama/api"
 	"github.com/ollama/ollama/envconfig"
@@ -24,11 +23,7 @@ import (
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
-const (
-	listenAddress   = ":8080"
-	defaultQdrant   = "http://localhost:6334"
-	defaultGRPCPort = 6334
-)
+const listenAddress = ":8080"
 
 //go:embed page.html
 var pageHTML []byte
@@ -39,7 +34,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	config, err := qdrantConfig(utils.GetEnv("QDRANT_SERVER", defaultQdrant))
+	config, err := vectorsearch.Config(utils.GetEnv("QDRANT_SERVER", vectorsearch.DefaultServer))
 	if err != nil {
 		panic(err)
 	}
@@ -60,33 +55,6 @@ func main() {
 		Addr:    listenAddress,
 		Handler: routes(search),
 	})
-}
-
-// qdrantConfig reads a server address such as "http://qdrant:6334" (the gRPC port).
-func qdrantConfig(server string) (*qdrant.Config, error) {
-	address, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-	if address.Hostname() == "" {
-		return nil, errors.New("QDRANT_SERVER must be a URL such as " + defaultQdrant)
-	}
-
-	port := defaultGRPCPort
-	if address.Port() != "" {
-		port, err = strconv.Atoi(address.Port())
-	}
-	if err != nil {
-		return nil, err
-	}
-
-	return &qdrant.Config{
-		Host:                   address.Hostname(),
-		Port:                   port,
-		UseTLS:                 address.Scheme == "https",
-		PoolSize:               1,
-		SkipCompatibilityCheck: true,
-	}, nil
 }
 
 func serve(

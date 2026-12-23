@@ -5,19 +5,12 @@ import (
 	"errors"
 
 	"github.com/heussd/nats-news-analysis/internal/tracing"
+	"github.com/heussd/nats-news-analysis/internal/vectorsearch"
 	"github.com/ollama/ollama/api"
 	"github.com/qdrant/go-client/qdrant"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
-)
-
-const (
-	// Model and prompt must match those news-indexer embeds documents with (python/embedding.py).
-	// Ollama does not apply the model's prompts; this is the "SearchQuery" prompt from
-	// google/embeddinggemma-2's config_sentence_transformers.json.
-	embeddingModel = "embeddinggemma-2:270m"
-	queryPrompt    = "task: search result | query: "
 )
 
 var tracer = otel.Tracer("github.com/heussd/nats-news-analysis/cmd/news-search")
@@ -181,14 +174,14 @@ func (s searcher) embed(
 		trace.WithAttributes(
 			attribute.String("peer.service", "ollama"),
 			attribute.String("gen_ai.operation.name", "embeddings"),
-			attribute.String("gen_ai.request.model", embeddingModel),
+			attribute.String("gen_ai.request.model", vectorsearch.EmbeddingModel),
 		),
 	)
 	defer span.End()
 
 	response, err := s.embedder.Embed(ctx, &api.EmbedRequest{
-		Model: embeddingModel,
-		Input: queryPrompt + query,
+		Model: vectorsearch.EmbeddingModel,
+		Input: vectorsearch.QueryPrompt + query,
 	})
 	if err != nil {
 		tracing.Error(ctx, err)

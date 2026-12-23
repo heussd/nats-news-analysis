@@ -62,6 +62,7 @@ func TestPushAndPull(t *testing.T) {
 		},
 		SubscribeStream(testStreamOpts.StreamName),
 		SubscribeSubject(testStreamOpts.SubjectName),
+		DeliverAll(),
 		StopAfterOneMessage(),
 	)
 	assert.NoError(t, err)

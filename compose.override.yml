@@ -50,5 +50,6 @@ services:
     news-indexer:
         build:
             <<: *build
-            context: python/.
-            target: news-indexer
+            context: golang/.
+            args:
+                - MAIN=news-indexer

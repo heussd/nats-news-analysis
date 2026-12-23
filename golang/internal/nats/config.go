@@ -64,6 +64,7 @@ type NatsSubscribeOpts struct {
 	ConsumerName             string
 	DeliverPolicy            nats.DeliverPolicy
 	TerminateAfterOneMessage bool
+	FilterSubject            string
 }
 
 type NatsPublishOpts struct {
@@ -114,6 +115,14 @@ func SubscribeConsumer(consumerName string) func(*NatsSubscribeOpts) {
 func SubscribeSubject(subjectName string) func(*NatsSubscribeOpts) {
 	return func(s *NatsSubscribeOpts) {
 		s.SubjectName = subjectName
+	}
+}
+
+// FilterSubject restricts the consumer itself to subject. It must match the
+// configuration of an existing consumer.
+func FilterSubject(subject string) func(*NatsSubscribeOpts) {
+	return func(s *NatsSubscribeOpts) {
+		s.FilterSubject = subject
 	}
 }
 

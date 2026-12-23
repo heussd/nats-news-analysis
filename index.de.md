@@ -51,7 +51,7 @@ Die Services sind in `compose.yml` beschrieben. Der Autoscaler ([autoscaler/auto
 | [like-model-matcher](https://ghcr.io/heussd/nats-news-analysis/like-model-matcher)     | Golang  | Findet mit dem like-model-server Nachrichten, die den Vorlieben entsprechen.                     |
 | [like-model-server](https://ghcr.io/heussd/like-model-server)                          | Python  | Bewertet Nachrichten mit einem trainierten Modell.                                               |
 | [match-enhancer](https://ghcr.io/heussd/nats-news-analysis/match-enhancer)             | Golang  | Analysiert Treffer mit lokalen Ollama-Modellen (`OLLAMA_MODELS`, eine Analyse je Modell) und veröffentlicht sie in `enhanced-matches`. |
-| [news-indexer](https://ghcr.io/heussd/nats-news-analysis/news-indexer)                 | Python  | Indexiert Nachrichten und ihre Metadaten in Qdrant.                                              |
+| [news-indexer](https://ghcr.io/heussd/nats-news-analysis/news-indexer)                 | Golang  | Indexiert Nachrichten und ihre Metadaten in Qdrant, in Stapeln von `NATS_CONSUMER_BATCH_SIZE` (Standard 5). Eingebettet werden nur etwa die ersten 8.000 Zeichen. |
 | [raindrop-integration](https://ghcr.io/heussd/nats-news-analysis/raindrop-integration) | Golang  | Veröffentlicht Treffer auf [raindrop.io](https://raindrop.io/).                                  |
 | [message-browser](https://ghcr.io/heussd/nats-news-analysis/message-browser)           | Golang  | „Timm’s Daily Digest“ auf Port 8002: die Queue `bookmarks`, neueste zuerst, nach Tagen gruppiert, mit endlosem Scrollen und Gelesen-Markierungen im Browser. Leertaste und Umschalt+Leertaste springen zwischen Bookmarks, die Eingabetaste öffnet eines. Bei Bookmarks mit mehreren Analysen kann zwischen den Modellen gewechselt werden. Nur lesend und zustandslos. |
 | [defuddle-server](https://ghcr.io/heussd/defuddle-server)                              | Node    | Extrahiert den Volltext von Webseiten.                                                           |
@@ -90,7 +90,7 @@ Ein typischer Prometheus-Loki-Grafana-Stack überwacht Anwendungsmetriken und St
 
 NATS-Server-Statistiken werden über den [Prometheus NATS Exporter](https://github.com/nats-io/prometheus-nats-exporter) für Prometheus verfügbar gemacht.
 
-Die Go-Services (mit `log/slog`) und die Python-Services schicken ihre Logs wie ihre Traces per OpenTelemetry (OTLP) an Alloy, das sie an Loki und Tempo weiterleitet. Die Ausgaben von defuddle und like-model-server leitet der Autoscaler weiter. Ziel ist `OTEL_EXPORTER_OTLP_ENDPOINT`.
+Die Go-Services (mit `log/slog`) schicken ihre Logs wie ihre Traces per OpenTelemetry (OTLP) an Alloy, das sie an Loki und Tempo weiterleitet. Die Ausgaben von defuddle und like-model-server leitet der Autoscaler weiter. Ziel ist `OTEL_EXPORTER_OTLP_ENDPOINT`.
 
 Die Grafana-Dashboards sind im Repository enthalten.
 

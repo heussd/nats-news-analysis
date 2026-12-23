@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/heussd/nats-news-analysis/internal/vectorsearch"
 	"github.com/ollama/ollama/api"
 	"github.com/qdrant/go-client/qdrant"
 	"github.com/stretchr/testify/assert"
@@ -86,7 +87,7 @@ func TestSearchReturnsPayloadWithScoreAndNulls(t *testing.T) {
 		"host": null,
 		"@search.score": 0.5
 	}]}`, response.Body.String())
-	assert.Equal(t, queryPrompt+"gopher", embedder.input)
+	assert.Equal(t, vectorsearch.QueryPrompt+"gopher", embedder.input)
 	assert.Equal(t, uint64(10), store.request.GetLimit())
 	assert.Equal(t, uint64(20), store.request.GetPrefetch()[0].GetLimit())
 }
@@ -162,15 +163,4 @@ func TestEmbeddingFailureIsInternalError(t *testing.T) {
 	response := call(&fakeStore{}, embedder, "GET", "/search?q=x", "")
 
 	assert.Equal(t, http.StatusInternalServerError, response.Code)
-}
-
-func TestQdrantConfig(t *testing.T) {
-	config, err := qdrantConfig("http://qdrant:7000")
-
-	require.NoError(t, err)
-	assert.Equal(t, "qdrant", config.Host)
-	assert.Equal(t, 7000, config.Port)
-
-	_, err = qdrantConfig("qdrant:6334")
-	assert.Error(t, err)
 }

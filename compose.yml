@@ -100,7 +100,8 @@ services:
             replicas: 0 # auto-scaled
         environment:
             - 'NATS_URL=${NATS_URL}'
-            - 'QDRANT_SERVER=${QDRANT_SERVER}'
+            - 'NATS_CONSUMER_BATCH_SIZE=${NATS_CONSUMER_BATCH_SIZE:-5}'
+            - 'QDRANT_SERVER=${QDRANT_SERVER}' # gRPC, port 6334
             - 'OLLAMA_HOST=${OLLAMA_HOST}'
             - 'OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT}'
 networks:

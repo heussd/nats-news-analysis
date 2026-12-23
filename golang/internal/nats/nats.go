@@ -90,6 +90,21 @@ func Subscribe[T model.PayloadTypes](
 	ctx context.Context,
 	f func(ctx context.Context, m *T),
 	opts ...func(*NatsSubscribeOpts),
+) error {
+	return consume[T](
+		ctx,
+		func(msgs []*nats.Msg, consumer string) {
+			processEach(ctx, msgs, consumer, f)
+		},
+		opts...,
+	)
+}
+
+// consume sets up the consumer of T and passes each fetched batch to handleBatch.
+func consume[T model.PayloadTypes](
+	ctx context.Context,
+	handleBatch func(msgs []*nats.Msg, consumer string),
+	opts ...func(*NatsSubscribeOpts),
 ) (err error) {
 	props := GetDefaultStreamConfig[T]()
 	for _, opt := range opts {
@@ -124,13 +139,7 @@ func Subscribe[T model.PayloadTypes](
 
 		// Messages may wait for their predecessors in the batch longer than AckWait.
 		stop := keepInProgress(msgs)
-		for _, msg := range msgs {
-			if ctx.Err() != nil {
-				msg.Nak() // shutdown: hand the rest of the batch back
-				continue
-			}
-			process(ctx, msg, props.ConsumerName, f)
-		}
+		handleBatch(msgs, props.ConsumerName)
 		stop()
 
 		if props.TerminateAfterOneMessage {
@@ -165,20 +174,26 @@ func keepInProgress(msgs []*nats.Msg) (stop func()) {
 	}
 }
 
+func processEach[T model.PayloadTypes](
+	ctx context.Context,
+	msgs []*nats.Msg,
+	consumer string,
+	f func(ctx context.Context, m *T),
+) {
+	for _, msg := range msgs {
+		if ctx.Err() != nil {
+			msg.Nak() // shutdown: hand the rest of the batch back
+			continue
+		}
+		process(ctx, msg, consumer, f)
+	}
+}
+
 func process[T model.PayloadTypes](ctx context.Context, msg *nats.Msg, consumer string, f func(ctx context.Context, m *T)) {
 	msgCtx, cancel := context.WithTimeout(ctx, messageTimeout)
 	defer cancel()
 
-	// Continue the trace of the publisher (if any) via the message headers.
-	msgCtx = otel.GetTextMapPropagator().Extract(msgCtx, propagation.HeaderCarrier(msg.Header))
-	msgCtx, span := tracer.Start(msgCtx, "process "+msg.Subject,
-		trace.WithSpanKind(trace.SpanKindConsumer),
-		trace.WithAttributes(
-			attribute.String("messaging.system", "nats"),
-			attribute.String("messaging.operation.type", "process"),
-			attribute.String("messaging.destination.name", msg.Subject),
-			attribute.String("messaging.consumer.group.name", consumer),
-		))
+	msgCtx, span := startProcessSpan(msgCtx, msg, consumer)
 	defer span.End()
 
 	var obj *T
@@ -305,6 +320,7 @@ func addConsumer(props NatsSubscribeOpts) (consumer *nats.ConsumerInfo, err erro
 			Durable:       props.ConsumerName,
 			DeliverPolicy: props.DeliverPolicy,
 			AckPolicy:     nats.AckExplicitPolicy,
+			FilterSubject: props.FilterSubject,
 		}); err != nil {
 		if err == nats.ErrConsumerNameAlreadyInUse {
 			slog.Warn("Consumer already exists with different config", "consumer", props.ConsumerName)

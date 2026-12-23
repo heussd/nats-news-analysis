@@ -5,7 +5,7 @@
 # Alloy collects logs of all containers (via Docker socket) -> Loki, except those
 # labelled logs=otlp, which push their logs via OTLP instead,
 # scrapes NATS (via nats-exporter), Qdrant (/metrics) + container metrics (cAdvisor) -> Prometheus,
-# and receives OTLP traces (-> Tempo) and logs (-> Loki) from the Go and Python services.
+# and receives OTLP traces (-> Tempo) and logs (-> Loki) from the Go services.
 # Tempo derives a service graph + span metrics and writes them to Prometheus.
 
 x-otel: &otel
@@ -260,11 +260,6 @@ configs:
           url: http://loki:3100
           jsonData:
             derivedFields:
-              - name: TraceID
-                # Python (python-json-logger) writes "trace_id": "…" to stdout.
-                matcherRegex: '"trace_id": ?"([0-9a-f]{32})"'
-                datasourceUid: tempo
-                url: '$$$${__value.raw}'
               - name: TraceID
                 # OTLP logs carry the trace ID as structured metadata.
                 matcherType: label

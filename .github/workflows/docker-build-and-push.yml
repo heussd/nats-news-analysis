@@ -19,7 +19,6 @@ jobs:
         runs-on: ubuntu-latest
         outputs:
             golang: ${{ steps.filter.outputs.golang }}
-            python: ${{ steps.filter.outputs.python }}
         steps:
             - name: Checkout
               uses: actions/checkout@v4
@@ -33,14 +32,10 @@ jobs:
                           - 'compose.yml'
                           - 'compose.override.yml'
                           - 'compose.machine.yml'
-                      python:
-                          - 'python/**'
-                          - 'compose.yml'
-                          - 'compose.override.yml'
 
     bake:
         needs: changes
-        if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.golang == 'true' || needs.changes.outputs.python == 'true' }}
+        if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.golang == 'true' }}
         runs-on: ubuntu-latest
         steps:
             - name: Checkout
@@ -58,11 +53,9 @@ jobs:
                   username: ${{ github.actor }}
                   password: ${{ secrets.GITHUB_TOKEN }}
 
-            # Only the Go images are (re)built when something under golang/ changed.
             # The GitHub Actions cache lets unchanged layers (go mod download, the
             # shared base stage) be reused across runs and across services.
             - name: Build and push Go services
-              if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.golang == 'true' }}
               uses: docker/bake-action@v7
               with:
                   source: .
@@ -82,23 +75,6 @@ jobs:
                       message-browser
                       match-enhancer
                       news-search
-                  push: true
-                  set: |
-                      *.cache-from=type=gha
-                      *.cache-to=type=gha,mode=max
-
-            # Only the Python images are (re)built when something under python/ changed.
-            - name: Build and push Python services
-              if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.python == 'true' }}
-              uses: docker/bake-action@v7
-              with:
-                  source: .
-                  no-cache: ${{ github.event_name == 'workflow_dispatch' }}
-                  pull: ${{ github.event_name == 'workflow_dispatch' }}
-                  files: |
-                      compose.yml
-                      compose.override.yml
-                  targets: |
                       news-indexer
                   push: true
                   set: |
