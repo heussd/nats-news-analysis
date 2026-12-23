@@ -20,7 +20,7 @@ service="${1:?usage: $0 <service> <replicas|pull>}"
 replicas="${2:?usage: $0 <service> <replicas|pull>}"
 
 cd "$(dirname "$0")/.."
-source .env # KEYWORDS_FILE_URL, OLLAMA_HOST, URLS_URL, RAINDROP_*
+source .env # KEYWORDS_FILE, OLLAMA_HOST, RAINDROP_*, URLS_FILE
 # Exported, so `--env` can pass it on without showing it in the process list.
 export RAINDROP_ACCESS_TOKEN
 
@@ -55,7 +55,8 @@ run_keyword_matcher() {
         --memory 200M \
         --env "NATS_URL=$nats_url" \
         --env "OTEL_EXPORTER_OTLP_ENDPOINT=$otlp_endpoint" \
-        --env "KEYWORDS_FILE_URL=$KEYWORDS_FILE_URL" \
+        --volume "$KEYWORDS_FILE:/keywords/keywords.md:ro" \
+        --env "KEYWORDS_FILE=/keywords/keywords.md" \
         --env "NATS_SUBSCRIBE_SUBJECT=news.*" \
         --env "NATS_CONSUMER=default" \
         "$(image_of keyword-matcher)"
@@ -118,7 +119,8 @@ run_feed_feeder() {
         --memory 200M \
         --env "NATS_URL=$nats_url" \
         --env "OTEL_EXPORTER_OTLP_ENDPOINT=$otlp_endpoint" \
-        --env "URLS_URL=$URLS_URL" \
+        --volume "$URLS_FILE:/feeds/urls.txt:ro" \
+        --env "URLS_FILE=/feeds/urls.txt" \
         "$(image_of feed-feeder)"
 }
 

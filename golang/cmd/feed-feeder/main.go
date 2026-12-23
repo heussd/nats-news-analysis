@@ -10,7 +10,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/heussd/nats-news-analysis/internal/cloudtextfile"
 	"github.com/heussd/nats-news-analysis/internal/model"
 	"github.com/heussd/nats-news-analysis/internal/nats"
 	"github.com/heussd/nats-news-analysis/internal/tracing"
@@ -18,7 +17,7 @@ import (
 )
 
 var (
-	urls     = utils.GetEnv("URLS_URL", "")
+	urlsFile = utils.GetEnv("URLS_FILE", "")
 	waitTime = time.Hour * 2
 )
 
@@ -33,12 +32,12 @@ func main() {
 	nats.WaitFor(publishSubject)
 
 	for {
-		lines, _, err := cloudtextfile.CachedCloudTextFile(urls)
+		content, err := os.ReadFile(urlsFile)
 		if err != nil {
 			panic(err)
 		}
 
-		for _, line := range lines {
+		for _, line := range strings.Split(string(content), "\n") {
 
 			stripped := strings.TrimSpace(line)
 			if stripped == "" {

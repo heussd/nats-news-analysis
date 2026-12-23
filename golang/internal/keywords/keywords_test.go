@@ -1,7 +1,10 @@
 package keywords
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/heussd/nats-news-analysis/internal/model"
 	"github.com/stretchr/testify/assert"
@@ -23,6 +26,32 @@ func TestParser(t *testing.T) {
 
 	assert.Equal(t, kw[1].Text, "Food")
 	assert.Equal(t, kw[1].Regexp.String(), "(?i)banana Split")
+}
+
+func TestReloadsOnlyWhenFileIsModified(t *testing.T) {
+	originalFile := keywordsFile
+	t.Cleanup(func() {
+		keywordsFile = originalFile
+		cachedModTime = time.Time{}
+	})
+	keywordsFile = filepath.Join(t.TempDir(), "keywords.md")
+	firstModTime := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+
+	write := func(keyword string, modTime time.Time) {
+		content := "```\n" + keyword + "\n```\n"
+		assert.NoError(t, os.WriteFile(keywordsFile, []byte(content), 0o600))
+		assert.NoError(t, os.Chtimes(keywordsFile, modTime, modTime))
+	}
+
+	write("first", firstModTime)
+	assert.True(t, hasMatch(Match("first")))
+
+	write("second", firstModTime)
+	assert.True(t, hasMatch(Match("first")))
+
+	write("second", firstModTime.Add(time.Second))
+	assert.True(t, hasMatch(Match("second")))
+	assert.False(t, hasMatch(Match("first")))
 }
 
 func TestLocalIT(t *testing.T) {

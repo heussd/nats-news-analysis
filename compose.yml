@@ -21,9 +21,11 @@ services:
         restart: always
         deploy:
             replicas: 0 # auto-scaled
+        volumes:
+            - "${URLS_FILE:-./feeds/urls-dummy.txt}:/feeds/urls.txt:ro"
         environment:
             - NATS_URL=${NATS_URL}
-            - URLS_URL=${URLS_URL}
+            - URLS_FILE=/feeds/urls.txt
             - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-}
     article-feeder:
         image: ghcr.io/heussd/nats-news-analysis/article-feeder:latest
@@ -46,9 +48,11 @@ services:
         restart: always
         deploy:
             replicas: 0 # auto-scaled
+        volumes:
+            - "${KEYWORDS_FILE:-./golang/internal/keywords/keywords.md}:/keywords/keywords.md:ro"
         environment:
             - NATS_URL=${NATS_URL}
-            - KEYWORDS_FILE_URL=${KEYWORDS_FILE_URL}
+            - KEYWORDS_FILE=/keywords/keywords.md
             - NATS_SUBSCRIBE_SUBJECT=news.*
             - NATS_CONSUMER=default
     like-model-matcher:

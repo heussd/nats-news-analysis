@@ -3,17 +3,19 @@ package keywords
 import (
 	"fmt"
 	"log/slog"
+	"os"
 	"strings"
+	"time"
 
 	"github.com/dlclark/regexp2"
-	"github.com/heussd/nats-news-analysis/internal/cloudtextfile"
 	"github.com/heussd/nats-news-analysis/internal/model"
 	"github.com/heussd/nats-news-analysis/pkg/utils"
 )
 
 var (
-	cachedKeywords  []model.Keyword
-	keywordsFileUrl = utils.GetEnv("KEYWORDS_FILE_URL", "https://raw.githubusercontent.com/heussd/nats-news-analysis/refs/heads/main/golang/internal/keywords/keywords.md")
+	cachedKeywords []model.Keyword
+	cachedModTime  time.Time
+	keywordsFile   = utils.GetEnv("KEYWORDS_FILE", "keywords.md")
 )
 
 func Match(s string) (matched []model.Keyword, err error) {
@@ -31,20 +33,25 @@ func Match(s string) (matched []model.Keyword, err error) {
 }
 
 func CachedParsedKeywords() (keywords []model.Keyword, err error) {
-	plainKeywords, fromCache, err := cloudtextfile.CachedCloudTextFile(keywordsFileUrl)
+	info, err := os.Stat(keywordsFile)
 	if err != nil {
-		return nil, fmt.Errorf("cannot use cachedcloudtextfile %w", err)
+		return nil, fmt.Errorf("cannot stat keywords file: %w", err)
 	}
 
-	if fromCache {
+	if info.ModTime().Equal(cachedModTime) {
 		return cachedKeywords, nil
+	}
+
+	content, err := os.ReadFile(keywordsFile)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read keywords file: %w", err)
 	}
 
 	keywords = []model.Keyword{}
 	textLabel := "-"
 	parserOn := false
 
-	for _, line := range plainKeywords {
+	for _, line := range strings.Split(string(content), "\n") {
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
@@ -75,6 +82,7 @@ func CachedParsedKeywords() (keywords []model.Keyword, err error) {
 		})
 	}
 	cachedKeywords = keywords
+	cachedModTime = info.ModTime()
 
 	return cachedKeywords, nil
 }
