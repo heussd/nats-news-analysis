@@ -1,6 +1,8 @@
 name: Docker build & push
 
 on:
+    # Manual run: rebuild every image without cache.
+    workflow_dispatch:
     push:
         branches:
             - 'main'
@@ -39,7 +41,7 @@ jobs:
 
     bake:
         needs: changes
-        if: ${{ needs.changes.outputs.golang == 'true' || needs.changes.outputs.python == 'true' }}
+        if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.golang == 'true' || needs.changes.outputs.python == 'true' }}
         runs-on: ubuntu-latest
         steps:
             - name: Checkout
@@ -61,10 +63,12 @@ jobs:
             # The GitHub Actions cache lets unchanged layers (go mod download, the
             # shared base stage) be reused across runs and across services.
             - name: Build and push Go services
-              if: ${{ needs.changes.outputs.golang == 'true' }}
+              if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.golang == 'true' }}
               uses: docker/bake-action@v7
               with:
                   source: .
+                  no-cache: ${{ github.event_name == 'workflow_dispatch' }}
+                  pull: ${{ github.event_name == 'workflow_dispatch' }}
                   files: |
                       compose.yml
                       compose.override.yml
@@ -85,10 +89,12 @@ jobs:
 
             # Only the Python images are (re)built when something under python/ changed.
             - name: Build and push Python services
-              if: ${{ needs.changes.outputs.python == 'true' }}
+              if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.python == 'true' }}
               uses: docker/bake-action@v7
               with:
                   source: .
+                  no-cache: ${{ github.event_name == 'workflow_dispatch' }}
+                  pull: ${{ github.event_name == 'workflow_dispatch' }}
                   files: |
                       compose.yml
                       compose.override.yml
