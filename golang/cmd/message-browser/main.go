@@ -337,7 +337,12 @@ func formatPublished(
 	published string,
 	currentYear int,
 ) string {
-	for _, layout := range []string{time.RFC3339, time.DateOnly} {
+	layouts := []string{
+		time.RFC3339,
+		time.DateOnly,
+		"on Monday January 2, 2006 @03:04PM", // Slashdot
+	}
+	for _, layout := range layouts {
 		if date, err := time.Parse(layout, published); err == nil {
 			return formatDate(date, currentYear)
 		}

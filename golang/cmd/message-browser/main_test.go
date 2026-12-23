@@ -201,10 +201,11 @@ func TestPageOmitsMissingFieldsAndKeepsUnknownDates(t *testing.T) {
 
 func TestPublishedDatesLeaveOutTheCurrentYear(t *testing.T) {
 	for published, expected := range map[string]string{
-		"2026-12-21T16:26:21+00:00": "21 Dec",
-		"2025-11-20":                "20 Nov 2025",
-		"Dec 21, 2026":              "Dec 21, 2026",
-		"":                          "",
+		"2026-12-21T16:26:21+00:00":             "21 Dec",
+		"2025-11-20":                            "20 Nov 2025",
+		"on Tuesday December 22, 2026 @05:00PM": "22 Dec",
+		"Dec 21, 2026":                          "Dec 21, 2026",
+		"":                                      "",
 	} {
 		assert.Equal(t, expected, formatPublished(published, 2026), "published=%q", published)
 	}
@@ -270,7 +271,6 @@ func TestBookmarksShowAnalysisKeywordsAndRaindropLink(t *testing.T) {
 		"Own teaser",
 		"<li>golang</li>",
 		`<button type="button" class="name" disabled>some-model</button>`,
-		`<button type="button" value="0" aria-label="some-model" aria-current="true" disabled></button>`,
 		`href="https://example.com/saved"`,
 		`href="https://app.raindrop.io/my/0/item/4711/edit"`,
 		`data-id="raindrop:4711"`,
@@ -279,6 +279,7 @@ func TestBookmarksShowAnalysisKeywordsAndRaindropLink(t *testing.T) {
 		assert.Contains(t, body, expected)
 	}
 	assert.NotContains(t, body, ">Teaser<")
+	assert.NotContains(t, body, `class="dots"`) // One model: nothing to switch between.
 	assert.NotContains(t, body, "item/0/edit")
 	assert.NotContains(t, body, "<script>alert")
 	assert.NotContains(t, body, `href="javascript:`)

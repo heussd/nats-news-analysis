@@ -23,33 +23,31 @@ import (
 
 const (
 	systemPrompt = `
-Analyse the article below for an IT expert, developer and leader at a
-large professional services firm. Read the full text; if you can't
-access it, set verdict to Skip and say so in the summary. Use only
-facts and numbers from the article. Format text fields as Markdown.
+The user message is an article: its title, then its text. Analyse it
+for an IT expert, developer and leader at a large professional services
+firm. Use only facts and numbers from the article. Format text fields
+as Markdown.
 
 - verdict: Act (do, check or decide something now), Watch (relevant,
 no action yet) or Skip (low relevance).
 - evidence, the strongest the article offers: Vendor claim, Author
 benchmark (tested their own product or method), Independent study,
 Peer-reviewed, News report or Opinion.
-- relevance: 1-5.
-- source_domain: the domain of the article's source.
-- headline: max 20 words, a claim: what happened and why it matters.
-- summary: max 5 sentences, the most important or surprising points,
-nothing obvious. Bold the number that carries the story, if any.
-- takeaways: max 12 words each, plain words, understandable without
-the rest: (1) who did what, (2) why it matters, (3) what to do, avoid
-or change. Name the subject, not "it" or "this". Max one number
-across all three, bold, saying what it measures.
-- assessment: max 30 words, as a sceptical senior IT leader. Don't
+- headline: at most 15 words, a claim: what happened and why it matters.
+- summary: 3 to 5 sentences, the most important or surprising points,
+nothing obvious. If the article has figures, put ** around the one that
+carries the story.
+- takeaways: three sentences of at most 10 words each, plain words,
+understandable without the rest: (1) who did what, (2) why it matters,
+(3) what to do, avoid or change. Name the subject, not "it" or "this".
+Only takeaway 1 may contain a figure, bold, saying what it measures;
+takeaways 2 and 3 contain no figures.
+- assessment: at most 25 words, as a sceptical senior IT leader. Don't
 summarise. Name the weakest claim, data or incentive, then what it
 means in practice. Take a clear position.
-- suggested_prompt (empty for Skip): max 40 words, an instruction to an
-AI coding assistant that applies the article to my own environment.
+- suggested_prompt (empty for Skip): at most 30 words, an instruction to
+an AI coding assistant that applies the article to my own environment.
 Name the concrete setting, tool or check. No placeholders.
-
-Article:
 `
 	retryInterval = 5 * time.Second
 	defaultModels = "qwen4:35b-a3b-q4_K_M,muse-glimmer:30b-mlx"
