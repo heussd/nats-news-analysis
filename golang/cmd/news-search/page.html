@@ -34,7 +34,7 @@
             min-height: 100vh;
             overflow-x: hidden;
             position: relative;
-            padding: 24px 0 56px;
+            padding: 48px 0 56px;
         }
 
         body::before,
@@ -106,7 +106,7 @@
         .brand {
             font-size: clamp(1.4rem, 4.2vw, 2.8rem);
             line-height: 1;
-            margin: 0 0 24px;
+            margin: 0 0 32px;
             letter-spacing: 0.12em;
             font-weight: 700;
             user-select: none;
@@ -126,7 +126,7 @@
             background: var(--surface);
             border: 1px solid var(--line);
             border-radius: 16px;
-            padding: 14px;
+            padding: 20px 22px 16px;
             backdrop-filter: blur(8px);
             box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
             animation: pulseGlow 5s ease-in-out infinite;
@@ -136,11 +136,11 @@
 
         .search-row {
             display: flex;
-            gap: 10px;
+            gap: 12px;
             align-items: center;
             border: 1px solid var(--line);
             border-radius: 12px;
-            padding: 6px 8px;
+            padding: 10px 16px;
             background: var(--surface-strong);
         }
 
@@ -150,6 +150,12 @@
             box-shadow: inset 0 0 0 1px rgba(103, 255, 152, 0.3);
         }
 
+        .prompt {
+            color: var(--accent);
+            white-space: nowrap;
+            text-shadow: 0 0 8px rgba(63, 255, 131, 0.6);
+        }
+
         .search-input {
             flex: 1;
             min-width: 0;
@@ -157,8 +163,8 @@
             border: none;
             outline: none;
             background: transparent;
-            padding: 0 8px;
-            font-size: 1rem;
+            padding: 0;
+            font-size: 1.05rem;
             color: var(--ink);
             caret-color: var(--accent);
             font-family: inherit;
@@ -168,57 +174,32 @@
             color: #5f9f6f;
         }
 
-        .filter-row {
-            margin-top: 10px;
-        }
-
-        .filter-input {
-            width: 100%;
-            border: 1px solid var(--line);
-            border-radius: 6px;
-            padding: 7px 10px;
-            font-size: 0.84rem;
+        .mode-line {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 6px 16px;
+            margin-top: 12px;
+            padding: 0 4px;
+            font-size: 0.76rem;
             color: var(--muted);
-            background: rgba(2, 12, 6, 0.8);
-            font-family: inherit;
         }
 
-        .filter-input:focus {
-            outline: none;
-            border-color: var(--line-strong);
-            box-shadow: inset 0 0 0 1px rgba(103, 255, 152, 0.28);
+        .mode-line b {
+            color: var(--accent);
+            font-weight: 600;
+            margin-right: 8px;
         }
 
-        .filter-input::placeholder {
-            color: #5f9f6f;
+        .hints {
+            opacity: 0.7;
         }
 
-        .actions {
-            margin-top: 10px;
-        }
-
-        button {
-            border: 1px solid rgba(103, 255, 152, 0.65);
-            background: linear-gradient(92deg, rgba(23, 145, 73, 0.45), rgba(63, 255, 131, 0.22));
-            color: #e6ffed;
-            border-radius: 7px;
-            padding: 9px 15px;
-            font-size: 0.84rem;
-            font-weight: 620;
-            letter-spacing: 0.08em;
-            text-transform: uppercase;
-            cursor: pointer;
-            font-family: inherit;
-            transition: transform 120ms ease, box-shadow 120ms ease;
-        }
-
-        button:hover {
-            transform: translateY(-1px);
-            box-shadow: 0 8px 22px rgba(63, 255, 131, 0.28);
+        .status:not(:empty) {
+            margin-top: 20px;
         }
 
         .status {
-            margin-top: 14px;
             color: var(--muted);
             font-size: 0.84rem;
             letter-spacing: 0.12em;
@@ -228,7 +209,7 @@
         }
 
         .results {
-            margin-top: 14px;
+            margin-top: 26px;
             position: relative;
             z-index: 1;
         }
@@ -237,9 +218,9 @@
             border: 1px solid var(--result-border);
             border-radius: 12px;
             background: var(--surface);
-            padding: 12px 13px;
+            padding: 18px 20px;
             backdrop-filter: blur(4px);
-            margin-bottom: 10px;
+            margin-bottom: 16px;
         }
 
         .result-link {
@@ -248,8 +229,17 @@
             text-decoration: none;
         }
 
-        .result-link:hover .result,
-        .result-link:focus-visible .result {
+        .result-related {
+            margin-left: auto;
+            color: var(--url);
+            text-decoration: none;
+        }
+
+        .result-related:hover {
+            text-decoration: underline;
+        }
+
+        .result:has(.result-link:hover, .result-link:focus-visible) {
             border-color: var(--line-strong);
             box-shadow: 0 0 0 1px rgba(103, 255, 152, 0.24);
         }
@@ -257,7 +247,7 @@
         .result-url {
             color: var(--url);
             font-size: 0.79rem;
-            margin-bottom: 2px;
+            margin-bottom: 8px;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -277,14 +267,14 @@
         }
 
         .result-snippet {
-            margin-top: 4px;
+            margin-top: 8px;
             color: #8dc09a;
             font-size: 0.9rem;
-            line-height: 1.4;
+            line-height: 1.55;
         }
 
         .result-meta {
-            margin-top: 6px;
+            margin-top: 14px;
             color: var(--muted);
             font-size: 0.76rem;
             display: flex;
@@ -358,16 +348,14 @@
         <h1 class="brand"><a href="/">Knock, Knock, Neo</a></h1>
 
         <form id="search-form" class="search-wrap">
-            <div class="search-row">
-                <input id="query" class="search-input" name="q" placeholder="Search news" required autofocus autocomplete="off"
-                    autocorrect="off" autocapitalize="off" spellcheck="false" />
-            </div>
-            <div class="filter-row">
-                <input id="base-url" class="filter-input" name="u" placeholder="Optional base URL filter (u)" autocomplete="off"
-                    autocorrect="off" autocapitalize="off" spellcheck="false" />
-            </div>
-            <div class="actions">
-                <button id="submit" type="submit">Search</button>
+            <label class="search-row">
+                <span class="prompt">neo@news:~$</span>
+                <input id="query" class="search-input" placeholder="search, site:github.com, or paste an article URL"
+                    autofocus autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+            </label>
+            <div class="mode-line">
+                <span id="mode"></span>
+                <span class="hints">site:&lt;host&gt; · paste a URL for related</span>
             </div>
         </form>
 
@@ -384,7 +372,7 @@
         const PAGE_SIZE = 5;
         // Every search asks Ollama for an embedding, so wait for a pause in typing.
         const TYPING_PAUSE_MS = 300;
-        const baseUrlInput = document.getElementById("base-url");
+        const modeLine = document.getElementById("mode");
         const status = document.getElementById("status");
         const results = document.getElementById("results");
         const more = document.getElementById("more");
@@ -521,24 +509,24 @@
                 const safeHref = escapeHtml(safeUrl);
                 const safeTitle = escapeHtml(title);
                 const safeSnippet = escapeHtml(snippet || "No excerpt or content available.");
-                const metaText = (dateMetaHtml || otherMetaParts.length || scoreHtml)
-                    ? `<div class="result-meta">${dateMetaHtml}${otherMetaParts.length ? `<span class="meta-text">${escapeHtml(otherMetaParts.join(" • "))}</span>` : ""}${scoreHtml}</div>`
+                const relatedHtml = url
+                    ? `<a class="result-related" href="?like=${encodeURIComponent(url)}">Find related</a>`
+                    : "";
+                const metaText = (dateMetaHtml || otherMetaParts.length || scoreHtml || relatedHtml)
+                    ? `<div class="result-meta">${dateMetaHtml}${otherMetaParts.length ? `<span class="meta-text">${escapeHtml(otherMetaParts.join(" • "))}</span>` : ""}${scoreHtml}${relatedHtml}</div>`
                     : "";
 
-                const articleHtml = `
-                    <article class="result">
-                        <div class="result-url">${safeDisplayUrl}</div>
-                        <h2 class="result-title"><span class="result-title-text">${safeTitle}</span></h2>
-                        <div class="result-snippet">${safeSnippet}</div>
-                        ${metaText}
-                    </article>
+                const contentHtml = `
+                    <div class="result-url">${safeDisplayUrl}</div>
+                    <h2 class="result-title"><span class="result-title-text">${safeTitle}</span></h2>
+                    <div class="result-snippet">${safeSnippet}</div>
                 `;
 
-                if (url) {
-                    return `<a class="result-link" href="${safeHref}" ${openAttrs}>${articleHtml}</a>`;
-                }
-
-                return articleHtml;
+                // The meta row stays outside the article link, as its related link cannot be nested in it.
+                const linkedHtml = url
+                    ? `<a class="result-link" href="${safeHref}" ${openAttrs}>${contentHtml}</a>`
+                    : contentHtml;
+                return `<article class="result">${linkedHtml}${metaText}</article>`;
             }).join("");
 
             results.insertAdjacentHTML("beforeend", html);
@@ -601,12 +589,28 @@
             });
         }
 
-        function updatePageParams(q, u) {
-            const params = new URLSearchParams();
-            params.set("q", q);
-            if (u) {
-                params.set("u", u);
+        // What the prompt asks for: news related to a URL, the newest of a site, or a text search.
+        function describeInput() {
+            const value = queryInput.value.trim();
+            if (/^https?:\/\//i.test(value)) {
+                return { mode: "related", text: "similar to this article", params: { like: value } };
             }
+            if (value.startsWith("site:")) {
+                const host = value.slice("site:".length).trim();
+                // /search also requires q with u, though it ignores it.
+                const params = host ? { q: value, u: host } : {};
+                return { mode: "site", text: `newest from ${host || "…"}`, params };
+            }
+            const params = value ? { q: value } : {};
+            return { mode: "search", text: "meaning + keywords", params };
+        }
+
+        function showMode() {
+            const { mode, text } = describeInput();
+            modeLine.innerHTML = `<b>[${mode}]</b>${escapeHtml(text)}`;
+        }
+
+        function updatePageParams(params) {
             const queryString = params.toString();
             const nextUrl = queryString ? `${window.location.pathname}?${queryString}` : window.location.pathname;
             window.history.replaceState({}, "", nextUrl);
@@ -720,14 +724,15 @@
             window.history.replaceState({}, "", window.location.pathname);
         }
 
-        async function runSearch(q, u, syncUrl = true) {
-            if (!q) {
+        async function runSearch(syncUrl = true) {
+            const params = new URLSearchParams(describeInput().params);
+            if (!params.toString()) {
                 clearSearch();
                 return;
             }
 
             if (syncUrl) {
-                updatePageParams(q, u);
+                updatePageParams(params);
             }
 
             status.textContent = "Searching...";
@@ -735,12 +740,7 @@
             caughtUp.hidden = true;
             moreObserver.unobserve(more);
 
-            const params = new URLSearchParams();
-            params.set("q", q);
             params.set("n", String(PAGE_SIZE));
-            if (u) {
-                params.set("u", u);
-            }
 
             current = {
                 params,
@@ -754,7 +754,7 @@
 
         function searchNow() {
             clearTimeout(typingTimer);
-            runSearch(queryInput.value.trim(), baseUrlInput.value.trim());
+            runSearch();
         }
 
         let typingTimer;
@@ -764,8 +764,10 @@
             typingTimer = setTimeout(searchNow, TYPING_PAUSE_MS);
         }
 
-        queryInput.addEventListener("input", searchAfterPause);
-        baseUrlInput.addEventListener("input", searchAfterPause);
+        queryInput.addEventListener("input", () => {
+            showMode();
+            searchAfterPause();
+        });
 
         form.addEventListener("submit", (event) => {
             event.preventDefault();
@@ -775,14 +777,13 @@
         const pageParams = new URLSearchParams(window.location.search);
         const initialQ = (pageParams.get("q") || pageParams.get("query") || "").trim();
         const initialU = (pageParams.get("u") || pageParams.get("baseUrl") || "").trim();
+        const initialLike = (pageParams.get("like") || "").trim();
 
-        if (initialQ) {
-            queryInput.value = initialQ;
-        }
-        baseUrlInput.value = initialU;
+        queryInput.value = initialLike || (initialU ? `site:${initialU}` : initialQ);
+        showMode();
 
-        if (initialQ) {
-            runSearch(initialQ, initialU, false);
+        if (queryInput.value) {
+            runSearch(false);
         }
     </script>
 </body>

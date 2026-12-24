@@ -32,6 +32,7 @@ services:
             - '8002:8080' # Web page: bookmarks, latest first
         environment:
             - NATS_URL=nats://nats-server:4222
+            - NEWS_SEARCH_URL=${NEWS_SEARCH_URL:-http://news-analysis.machine:8001} # As seen by the visitor's browser
             - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318 # Alloy is added by compose.obs.yml
         labels:
             logs: otlp # Logs arrive via OTLP, so Alloy must not read stdout too

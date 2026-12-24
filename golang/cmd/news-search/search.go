@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/heussd/nats-news-analysis/internal/newsindex"
 	"github.com/heussd/nats-news-analysis/internal/tracing"
 	"github.com/heussd/nats-news-analysis/internal/vectorsearch"
 	"github.com/ollama/ollama/api"
@@ -11,6 +12,8 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 var tracer = otel.Tracer("github.com/heussd/nats-news-analysis/cmd/news-search")
@@ -54,11 +57,21 @@ type backendError struct {
 	error
 }
 
-// find returns the newest news of the base URL if one is given, ignoring the query.
+func (e backendError) Unwrap() error {
+	return e.error
+}
+
+var errNotIndexed = errors.New("article is not indexed")
+
+// find returns related news if an article is given, else the newest news of the base URL
+// if one is given. Both ignore the query.
 func (s searcher) find(
 	ctx context.Context,
 	request searchRequest,
 ) ([]searchResult, error) {
+	if request.Like != "" {
+		return s.related(ctx, request)
+	}
 	if request.BaseURL != "" {
 		return s.newest(ctx, request)
 	}
@@ -94,6 +107,27 @@ func (s searcher) ranked(
 		},
 		Query: qdrant.NewQueryFusion(qdrant.Fusion_RRF),
 	})
+}
+
+// related returns the news closest to the indexed article; Qdrant leaves out the article itself.
+func (s searcher) related(
+	ctx context.Context,
+	request searchRequest,
+) ([]searchResult, error) {
+	ctx, span := s.startSpan(ctx, "qdrant related", "", request.Top)
+	defer span.End()
+	span.SetAttributes(attribute.String("qdrant.like_url", request.Like))
+
+	id := qdrant.NewIDUUID(newsindex.PointID(request.Like))
+	results, err := s.query(ctx, span, request, &qdrant.QueryPoints{
+		Query: qdrant.NewQueryID(id),
+		Using: qdrant.PtrOf("dense"),
+	})
+	// Qdrant answers NotFound for an unknown point, and also before the collection exists.
+	if status.Code(err) == codes.NotFound {
+		return nil, errNotIndexed
+	}
+	return results, err
 }
 
 func (s searcher) newest(

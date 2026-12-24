@@ -232,6 +232,8 @@
   .bar strong { font-size: 17px; font-weight: 600; opacity: 0; transition: opacity .2s; }
   .bar.scrolled { border-color: var(--sep); }
   .bar.scrolled strong { opacity: 1; }
+  .bar-actions { display: flex; align-items: center; gap: 20px; }
+  .search-link { font-size: 13px; color: var(--secondary); }
   .switch { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--secondary); cursor: pointer; }
   .switch input { appearance: none; -webkit-appearance: none; position: relative; width: 36px; height: 22px; margin: 0;
     border-radius: 999px; background: var(--skip-fill); cursor: pointer; transition: background .2s; }
@@ -281,9 +283,8 @@
   .tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 0; padding: 0; list-style: none; }
   .tags li { padding: 0 11px; border-radius: 999px; background: var(--fill); color: var(--secondary); font-size: 13px; line-height: 24px; }
   .foot-link { grid-column: 3; }
-  .raindrop { display: flex; width: fit-content; align-items: center; gap: 6px; height: 24px; margin-top: 4px; font-size: 13px; color: var(--accent); }
-  .raindrop svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
-  .raindrop:hover span { text-decoration: underline; }
+  .foot-link a { display: block; width: fit-content; margin-top: 4px; font-size: 13px; line-height: 24px; color: var(--fg); }
+  .foot-link a:hover { text-decoration: underline; }
 
   .model { grid-column: 2; }
   /* The model name is a button even if there is only one analysis, so both cases look the same */
@@ -338,7 +339,10 @@
 <div class="bar">
   <div class="column">
     <strong>Timm’s Daily Digest</strong>
-    <label class="switch">Hide read <input type="checkbox" role="switch" id="hide-read" checked autocomplete="off"></label>
+    <div class="bar-actions">
+      <a class="search-link" href="{{newsSearchURL}}" target="_blank" rel="noopener">Search</a>
+      <label class="switch">Hide read <input type="checkbox" role="switch" id="hide-read" checked autocomplete="off"></label>
+    </div>
   </div>
 </div>
 <h1 class="column">Timm’s Daily Digest</h1>
@@ -417,7 +421,7 @@
 {{end}}
 {{end}}
 
-<!-- Three columns: tags, model, Raindrop link. Tags are the keywords of the message, unchanged. -->
+<!-- Three columns: tags, model, links. Tags are the keywords of the message, unchanged. -->
 {{define "footer"}}
 <footer class="foot">
   {{with .Bookmark.Keywords}}
@@ -426,14 +430,12 @@
   </div>
   {{end}}
   {{if .Analyses}}{{template "model" .}}{{end}}
-  {{with .Bookmark.RaindropID}}
-  <div class="foot-link">Saved in
-    <a class="raindrop" href="https://app.raindrop.io/my/0/item/{{.}}/edit" target="_blank" rel="noopener" title="Open in Raindrop to favorite or tag">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.5h10.5a4.25 4.25 0 0 0 .7-8.44A6.25 6.25 0 0 0 6.1 9.3 4.65 4.65 0 0 0 7 18.5Z"/></svg>
-      <span>raindrop.io</span>
-    </a>
+  <div class="foot-link">Links
+    {{with .Bookmark.RaindropID}}
+    <a href="https://app.raindrop.io/my/0/item/{{.}}/edit" target="_blank" rel="noopener" title="Open in Raindrop to favorite or tag">Raindrop</a>
+    {{end}}
+    {{with .URL}}<a href="{{newsSearchURL}}/?like={{.}}" target="_blank" rel="noopener">Find related</a>{{end}}
   </div>
-  {{end}}
 </footer>
 {{end}}
 

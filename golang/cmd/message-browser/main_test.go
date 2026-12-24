@@ -181,6 +181,16 @@ func TestPageShowsNewsFieldsEscaped(t *testing.T) {
 	assert.NotContains(t, body, "42 words")
 }
 
+func TestPageLinksToSearchAndRelatedNews(t *testing.T) {
+	store := storeWith(1, 1)
+	store.payloads[1] = `{"url":"https://example.com/a?x=1&y=2#z"}`
+
+	body := get(store, "/").Body.String()
+
+	assert.Contains(t, body, `href="http://localhost:8001"`)
+	assert.Contains(t, body, `href="http://localhost:8001/?like=https%3a%2f%2fexample.com%2fa%3fx%3d1%26y%3d2%23z"`)
+}
+
 func TestPageOmitsMissingFieldsAndKeepsUnknownDates(t *testing.T) {
 	store := storeWith(1, 3)
 	store.payloads[1] = `{"url":"https://example.com/untitled"}`
@@ -195,7 +205,7 @@ func TestPageOmitsMissingFieldsAndKeepsUnknownDates(t *testing.T) {
 	assert.NotContains(t, body, `class="summary"`)
 	assert.NotContains(t, body, `class="foot-tags"`)
 	assert.NotContains(t, body, `class="model"`)
-	assert.NotContains(t, body, `class="raindrop"`)
+	assert.NotContains(t, body, "app.raindrop.io")
 	assert.NotContains(t, body, "Older")
 }
 

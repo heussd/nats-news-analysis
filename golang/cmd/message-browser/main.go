@@ -44,9 +44,15 @@ const (
 //go:embed page.html
 var pageHTML string
 
+// newsSearchURL is where the visitor's browser reaches news-search.
+var newsSearchURL = utils.GetEnv("NEWS_SEARCH_URL", "http://localhost:8001")
+
 var page = template.Must(template.New("page").Funcs(template.FuncMap{
 	"markdown":     markdown,
 	"markdownLine": markdownLine,
+	"newsSearchURL": func() string {
+		return newsSearchURL
+	},
 }).Parse(pageHTML))
 
 var tracer = otel.Tracer("github.com/heussd/nats-news-analysis/cmd/message-browser")

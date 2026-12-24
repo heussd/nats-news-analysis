@@ -229,6 +229,11 @@ func fullText(news *model.News) string {
 	)
 }
 
+// PointID is derived from the URL so re-indexing a document overwrites it.
+func PointID(address string) string {
+	return uuid.NewSHA1(uuid.NameSpaceURL, []byte(address)).String()
+}
+
 func toPoint(
 	news *model.News,
 	vector []float32,
@@ -239,8 +244,7 @@ func toPoint(
 	}
 
 	return &qdrant.PointStruct{
-		// Derived from the URL so re-indexing a document overwrites it.
-		Id: qdrant.NewIDUUID(uuid.NewSHA1(uuid.NameSpaceURL, []byte(news.URL)).String()),
+		Id: qdrant.NewIDUUID(PointID(news.URL)),
 		Vectors: qdrant.NewVectorsMap(map[string]*qdrant.Vector{
 			"dense": qdrant.NewVectorDense(vector),
 		}),

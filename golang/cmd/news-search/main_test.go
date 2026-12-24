@@ -8,11 +8,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/heussd/nats-news-analysis/internal/newsindex"
 	"github.com/heussd/nats-news-analysis/internal/vectorsearch"
 	"github.com/ollama/ollama/api"
 	"github.com/qdrant/go-client/qdrant"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 type fakeStore struct {
@@ -118,6 +121,37 @@ func TestBaseURLReturnsNewestWithoutEmbedding(t *testing.T) {
 	assert.Equal(t, qdrant.Direction_Desc, store.request.GetQuery().GetOrderBy().GetDirection())
 	assert.Len(t, store.request.GetFilter().GetShould(), 2)
 	assert.Equal(t, uint64(6), store.request.GetOffset())
+}
+
+func TestLikeQueriesByPointIDWithoutEmbedding(t *testing.T) {
+	address := "https://example.com/a?x=1&y=2#z"
+	cases := map[string][3]string{
+		"GET":  {"GET", "/search?like=https%3A%2F%2Fexample.com%2Fa%3Fx%3D1%26y%3D2%23z", ""},
+		"POST": {"POST", "/search", `{"like": "https://example.com/a?x=1&y=2#z"}`},
+	}
+	for name, input := range cases {
+		t.Run(name, func(t *testing.T) {
+			store := &fakeStore{}
+			embedder := &fakeEmbedder{}
+
+			response := call(store, embedder, input[0], input[1], input[2])
+
+			require.Equal(t, http.StatusOK, response.Code)
+			assert.Nil(t, embedder.input)
+			id := store.request.GetQuery().GetNearest().GetId()
+			assert.Equal(t, newsindex.PointID(address), id.GetUuid())
+			assert.Equal(t, "dense", store.request.GetUsing())
+		})
+	}
+}
+
+func TestLikeUnindexedArticleIsNotFound(t *testing.T) {
+	store := &fakeStore{failure: status.Error(codes.NotFound, "No point with id")}
+
+	response := call(store, &fakeEmbedder{}, "GET", "/search?like=https://example.com/a", "")
+
+	assert.Equal(t, http.StatusNotFound, response.Code)
+	assert.JSONEq(t, `{"detail": "article is not indexed"}`, response.Body.String())
 }
 
 func TestInvalidInputIsUnprocessable(t *testing.T) {

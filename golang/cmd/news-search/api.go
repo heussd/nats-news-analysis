@@ -28,6 +28,8 @@ type searchRequest struct {
 	Top     int    `json:"top"`
 	Offset  int    `json:"offset"`
 	BaseURL string `json:"baseUrl"`
+	// Like is the URL of an indexed article to find related news for.
+	Like string `json:"like"`
 }
 
 type searchResponse struct {
@@ -35,7 +37,7 @@ type searchResponse struct {
 }
 
 func (r searchRequest) validate() error {
-	if r.Query == "" {
+	if r.Query == "" && r.Like == "" {
 		return errors.New("query must not be empty")
 	}
 	if r.Top < 1 || r.Top > maxTop {
@@ -65,6 +67,7 @@ func parseParameters(parameters url.Values) (searchRequest, error) {
 	request := searchRequest{
 		Query:   parameters.Get("q"),
 		BaseURL: parameters.Get("u"),
+		Like:    parameters.Get("like"),
 	}
 	var topError, offsetError error
 	request.Top, topError = intParameter(parameters, "n", defaultTop)
@@ -123,6 +126,7 @@ func respond(
 		"Search",
 		"query", request.Query,
 		"base-url", request.BaseURL,
+		"like", request.Like,
 		"offset", request.Offset,
 		"results", len(results),
 		"duration-ms", time.Since(start).Milliseconds(),
@@ -135,6 +139,11 @@ func fail(
 	w http.ResponseWriter,
 	err error,
 ) {
+	if errors.Is(err, errNotIndexed) {
+		slog.InfoContext(ctx, "No related news", "error", err)
+		writeError(ctx, w, http.StatusNotFound, err.Error())
+		return
+	}
 	tracing.Error(ctx, err)
 	slog.ErrorContext(ctx, "Search failed", "error", err)
 
