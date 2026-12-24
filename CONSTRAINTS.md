@@ -17,3 +17,4 @@
 - Set NATS delivery policy and filter subject per consumer, never in shared defaults: an existing consumer rejects a changed policy
 - MUST use apple container. services in `compose.machine.yml` are in a container machine `news-analysis`. Other services mentioned in `compose.yml` are standalone container services.
 - Never use IP addresses when referencing other services because they change.
+- the three services news-search, message-browser and third-party raindrop.io work in perfect harmony together, and link to each other when it makes sense.

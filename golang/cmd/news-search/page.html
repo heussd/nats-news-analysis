@@ -235,6 +235,10 @@
             text-decoration: none;
         }
 
+        .result-related + .result-related {
+            margin-left: 0;
+        }
+
         .result-related:hover {
             text-decoration: underline;
         }
@@ -512,8 +516,11 @@
                 const relatedHtml = url
                     ? `<a class="result-related" href="?like=${encodeURIComponent(url)}">Find related</a>`
                     : "";
+                const raindropHtml = url
+                    ? `<a class="result-related" href="https://app.raindrop.io/my/0/${encodeURIComponent(url)}/" target="_blank" rel="noreferrer">Search Raindrop</a>`
+                    : "";
                 const metaText = (dateMetaHtml || otherMetaParts.length || scoreHtml || relatedHtml)
-                    ? `<div class="result-meta">${dateMetaHtml}${otherMetaParts.length ? `<span class="meta-text">${escapeHtml(otherMetaParts.join(" • "))}</span>` : ""}${scoreHtml}${relatedHtml}</div>`
+                    ? `<div class="result-meta">${dateMetaHtml}${otherMetaParts.length ? `<span class="meta-text">${escapeHtml(otherMetaParts.join(" • "))}</span>` : ""}${scoreHtml}${relatedHtml}${raindropHtml}</div>`
                     : "";
 
                 const contentHtml = `
