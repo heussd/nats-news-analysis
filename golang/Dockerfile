@@ -1,4 +1,4 @@
-FROM golang:1.27-bookworm AS base
+FROM --platform=$BUILDPLATFORM golang:1.27-bookworm AS base
 
 ENV GO111MODULE=on
 
@@ -8,19 +8,12 @@ COPY go.sum .
 RUN go mod download
 
 
-# https://github.com/drone/ca-certs/blob/master/Dockerfile
-FROM alpine:3.6 AS alpine
-RUN apk add -U --no-cache ca-certificates
-
-
 FROM base AS devcontainer
 
 RUN go install -v golang.org/x/tools/gopls@latest
 RUN go install -v github.com/go-delve/delve/cmd/dlv@latest
 RUN go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
 RUN go install github.com/nats-io/natscli/nats@latest
-
-COPY --from=alpine /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 
 RUN apt-get update && \
     apt-get install -y locales && \
@@ -37,11 +30,15 @@ COPY internal ./internal
 COPY cmd ./cmd
 
 ARG MAIN="keyword-matcher"
-RUN CGO_ENABLED=0 go build -a -ldflags '-s' -o goapp.bin /app/cmd/${MAIN}
+# Set by BuildKit: Go cross-compiles on the build machine instead of running emulated.
+ARG TARGETOS TARGETARCH
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
+    go build -ldflags '-s' -o goapp.bin ./cmd/${MAIN}
 
 
 FROM scratch
-COPY --from=alpine /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+COPY --from=base /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=builder /app/goapp.bin /goapp.bin
 
 CMD [ "./goapp.bin" ]
