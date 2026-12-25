@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Scales the services on Apple `container` (see scale.sh) by the pending messages of the
 # NATS consumer each one reads from; feed-feeder reads none and always runs. Runs until
-# stopped. Logs and the running replicas of every service go to
+# stopped. Logs, including each check's stats per service, and the running replicas go to
 # Alloy via OTLP (Loki: {service_name="autoscaler"}, Prometheus: autoscaler_replicas), as
 # does the output of services which cannot export logs themselves. When stopped, scales
 # all services to 0 replicas and stops their load balancers.
@@ -171,7 +171,14 @@ autoscale() {
         log INFO "Scaling $service from $replicas to $needed replicas ($pending pending on $consumer)"
         ./scale.sh "$service" "$needed" || log ERROR "Scaling $service to $needed replicas failed"
     fi
-    record_replicas "$service" "$(running_replicas "service=$service")"
+
+    replicas="$(running_replicas "service=$service")"
+    record_replicas "$service" "$replicas"
+    # Without a consumer there is no queue, so the placeholder count of 1 is not reported.
+    if [[ $consumer == "-" ]]; then
+        pending="-"
+    fi
+    stats_rows+="$service $replicas $3 $pending"$'\n'
 }
 
 pull_images() {
@@ -190,9 +197,11 @@ check_all() {
         log ERROR "Cannot read consumers from $nats_monitoring"
         return
     fi
+    stats_rows="SERVICE REPLICAS MAX PENDING"$'\n'
     while read -r service consumer max per_replica; do
         autoscale "$service" "$consumer" "$max" "$per_replica"
     done <<<"$services"
+    log INFO "Stats"$'\n'"$(column -t <<<"$stats_rows")"
     for service in $stdout_only_services; do
         follow_logs "$service"
     done
