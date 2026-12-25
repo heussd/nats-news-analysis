@@ -18,7 +18,7 @@ import (
 
 var (
 	urlsFile = utils.GetEnv("URLS_FILE", "")
-	waitTime = time.Hour * 2
+	waitTime = time.Hour
 )
 
 var publishSubject = "feed-urls"
@@ -66,7 +66,7 @@ func main() {
 			}
 		}
 
-		slog.InfoContext(ctx, "Waiting", "duration", waitTime)
+		slog.InfoContext(ctx, "Waiting", "duration", waitTime.String())
 		select {
 		case <-time.After(waitTime):
 		case <-ctx.Done():
