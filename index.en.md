@@ -28,7 +28,7 @@ The outcomes of this system are:
 
 ## Involved services
 
-All services are orchestrated and scaled with `compose.yml`. The `autoscaler` service ([autoscaler/autoscale.sh](autoscaler/autoscale.sh)) scales article-feeder, news-feeder + defuddle, keyword-matcher, like-model-matcher + like-model-server, news-indexer, match-enhancer and raindrop-integration every 30s between 0 and 4 instances, one instance per 10 to 20 messages in the backlog of their NATS consumer. match-enhancer and raindrop-integration run with at most 1 instance. feed-feeder always runs 1 instance. Stopping the autoscaler stops all of these.
+All services are orchestrated and scaled with `compose.yml`. The `autoscaler` service ([autoscaler/autoscale.sh](autoscaler/autoscale.sh)) scales article-feeder, news-feeder + defuddle, keyword-matcher, like-model-matcher + like-model-server, news-indexer, match-enhancer and raindrop-integration every 30s between 0 and 4 instances, one instance per 10 to 20 messages in the backlog of their NATS consumer. match-enhancer and raindrop-integration run with at most 1 instance. feed-feeder always runs 1 instance. The nginx load balancers of defuddle and like-model-server only run while news-feeder or like-model-matcher do. Stopping the autoscaler stops all of these.
 
 ### Custom services
 

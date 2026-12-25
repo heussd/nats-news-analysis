@@ -13,7 +13,8 @@
 # <backend>-loadbalancer, which their clients (like-model-matcher, news-feeder) call.
 # Containers get a new IP on every start and cannot resolve each other by name, so a
 # load balancer's upstreams are re-rendered whenever its backend is scaled, and clients
-# are given the load balancer's IP when they start.
+# are given the load balancer's IP when they start. It is stopped once its clients are
+# scaled to 0.
 set -euo pipefail
 
 service="${1:?usage: $0 <service> <replicas|pull>}"
@@ -47,6 +48,14 @@ backend_port() {
     case "$1" in
     like-model-server) echo 8000 ;;
     defuddle) echo 3000 ;;
+    esac
+}
+
+# The backend whose load balancer the service calls.
+backend_of() {
+    case "$1" in
+    like-model-matcher) echo like-model-server ;;
+    news-feeder) echo defuddle ;;
     esac
 }
 
@@ -187,6 +196,14 @@ start_loadbalancer() {
         >/dev/null
 }
 
+stop_loadbalancer() {
+    local backend=$1
+    if [[ -z "$(ip_of "$backend-loadbalancer")" ]]; then
+        return
+    fi
+    container stop "$backend-loadbalancer" >/dev/null
+}
+
 reload_loadbalancer() {
     local backend=$1
     render_loadbalancer_config "$backend"
@@ -239,4 +256,10 @@ done
 
 if [[ -n "$(backend_port "$service")" ]]; then
     reload_loadbalancer "$service"
+fi
+
+# Only without clients: they keep the IP their load balancer had when they started.
+backend="$(backend_of "$service")"
+if [[ -n "$backend" ]] && ((replicas == 0)); then
+    stop_loadbalancer "$backend"
 fi

@@ -28,7 +28,7 @@ Die Ergebnisse dieses Systems sind:
 
 ## Beteiligte Services
 
-Die Services sind in `compose.yml` beschrieben. Der Autoscaler ([autoscaler/autoscale.sh](autoscaler/autoscale.sh)) startet sie auf Apple `container`: Alle 30s skaliert er jeden Service nach der Zahl der wartenden Nachrichten seines NATS-Consumers, zwischen 0 und einem Maximum. Der feed-feeder läuft immer mit genau einer Instanz. Beim Beenden stoppt der Autoscaler alle diese Services.
+Die Services sind in `compose.yml` beschrieben. Der Autoscaler ([autoscaler/autoscale.sh](autoscaler/autoscale.sh)) startet sie auf Apple `container`: Alle 30s skaliert er jeden Service nach der Zahl der wartenden Nachrichten seines NATS-Consumers, zwischen 0 und einem Maximum. Der feed-feeder läuft immer mit genau einer Instanz. Die nginx-Load-Balancer von defuddle und like-model-server laufen nur, solange news-feeder bzw. like-model-matcher laufen. Beim Beenden stoppt der Autoscaler alle diese Services.
 
 | Service                             | Maximum | Wartende Nachrichten pro Instanz |
 | ----------------------------------- | ------- | -------------------------------- |
