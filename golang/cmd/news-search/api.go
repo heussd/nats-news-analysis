@@ -37,7 +37,7 @@ type searchResponse struct {
 }
 
 func (r searchRequest) validate() error {
-	if r.Query == "" && r.Like == "" {
+	if r.Query == "" && r.Like == "" && r.BaseURL == "" {
 		return errors.New("query must not be empty")
 	}
 	if r.Top < 1 || r.Top > maxTop {

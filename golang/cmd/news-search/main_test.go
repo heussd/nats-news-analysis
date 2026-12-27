@@ -113,7 +113,7 @@ func TestBaseURLReturnsNewestWithoutEmbedding(t *testing.T) {
 	store := &fakeStore{}
 	embedder := &fakeEmbedder{}
 
-	response := call(store, embedder, "GET", "/search?q=x&u=github.com&n=3&offset=6", "")
+	response := call(store, embedder, "GET", "/search?u=github.com&n=3&offset=6", "")
 
 	require.Equal(t, http.StatusOK, response.Code)
 	assert.Nil(t, embedder.input)
@@ -121,6 +121,29 @@ func TestBaseURLReturnsNewestWithoutEmbedding(t *testing.T) {
 	assert.Equal(t, qdrant.Direction_Desc, store.request.GetQuery().GetOrderBy().GetDirection())
 	assert.Len(t, store.request.GetFilter().GetShould(), 2)
 	assert.Equal(t, uint64(6), store.request.GetOffset())
+}
+
+func TestSiteNarrowsEveryPrefetchOfQuerySearch(t *testing.T) {
+	store := &fakeStore{}
+	embedder := &fakeEmbedder{}
+
+	response := call(store, embedder, "GET", "/search?q=gopher&u=github.com", "")
+
+	require.Equal(t, http.StatusOK, response.Code)
+	assert.Equal(t, vectorsearch.QueryPrompt+"gopher", embedder.input)
+	require.Len(t, store.request.GetPrefetch(), 2)
+	for _, prefetch := range store.request.GetPrefetch() {
+		assert.Len(t, prefetch.GetFilter().GetShould(), 2)
+	}
+}
+
+func TestSiteNarrowsRelatedNews(t *testing.T) {
+	store := &fakeStore{}
+
+	response := call(store, &fakeEmbedder{}, "GET", "/search?like=https://example.com/a&u=github.com", "")
+
+	require.Equal(t, http.StatusOK, response.Code)
+	assert.Len(t, store.request.GetFilter().GetShould(), 2)
 }
 
 func TestLikeQueriesByPointIDWithoutEmbedding(t *testing.T) {

@@ -63,8 +63,8 @@ func (e backendError) Unwrap() error {
 
 var errNotIndexed = errors.New("article is not indexed")
 
-// find returns related news if an article is given, else the newest news of the base URL
-// if one is given. Both ignore the query.
+// find returns related news if an article is given (ignoring the query), else ranked news for
+// the query, else the newest news of the base URL. A base URL narrows all three.
 func (s searcher) find(
 	ctx context.Context,
 	request searchRequest,
@@ -72,10 +72,10 @@ func (s searcher) find(
 	if request.Like != "" {
 		return s.related(ctx, request)
 	}
-	if request.BaseURL != "" {
-		return s.newest(ctx, request)
+	if request.Query != "" {
+		return s.ranked(ctx, request)
 	}
-	return s.ranked(ctx, request)
+	return s.newest(ctx, request)
 }
 
 // ranked fuses a semantic and a keyword (BM25) search.
@@ -83,7 +83,7 @@ func (s searcher) ranked(
 	ctx context.Context,
 	request searchRequest,
 ) ([]searchResult, error) {
-	ctx, span := s.startSpan(ctx, "qdrant search", "", request.Top)
+	ctx, span := s.startSpan(ctx, "qdrant search", request.BaseURL, request.Top)
 	defer span.End()
 
 	dense, err := s.embed(ctx, request.Query)
@@ -92,17 +92,21 @@ func (s searcher) ranked(
 	}
 
 	candidates := qdrant.PtrOf(uint64(request.Offset+request.Top) * 2)
+	// Filtering inside each prefetch fills the candidates with matching news only.
+	filter := siteFilter(request.BaseURL)
 	return s.query(ctx, span, request, &qdrant.QueryPoints{
 		Prefetch: []*qdrant.PrefetchQuery{
 			{
-				Query: qdrant.NewQueryDense(dense),
-				Using: qdrant.PtrOf("dense"),
-				Limit: candidates,
+				Query:  qdrant.NewQueryDense(dense),
+				Using:  qdrant.PtrOf("dense"),
+				Filter: filter,
+				Limit:  candidates,
 			},
 			{
-				Query: qdrant.NewQueryText(&qdrant.TextQuery{Query: request.Query}),
-				Using: qdrant.PtrOf("text"),
-				Limit: candidates,
+				Query:  qdrant.NewQueryText(&qdrant.TextQuery{Query: request.Query}),
+				Using:  qdrant.PtrOf("text"),
+				Filter: filter,
+				Limit:  candidates,
 			},
 		},
 		Query: qdrant.NewQueryFusion(qdrant.Fusion_RRF),
@@ -114,14 +118,15 @@ func (s searcher) related(
 	ctx context.Context,
 	request searchRequest,
 ) ([]searchResult, error) {
-	ctx, span := s.startSpan(ctx, "qdrant related", "", request.Top)
+	ctx, span := s.startSpan(ctx, "qdrant related", request.BaseURL, request.Top)
 	defer span.End()
 	span.SetAttributes(attribute.String("qdrant.like_url", request.Like))
 
 	id := qdrant.NewIDUUID(newsindex.PointID(request.Like))
 	results, err := s.query(ctx, span, request, &qdrant.QueryPoints{
-		Query: qdrant.NewQueryID(id),
-		Using: qdrant.PtrOf("dense"),
+		Query:  qdrant.NewQueryID(id),
+		Using:  qdrant.PtrOf("dense"),
+		Filter: siteFilter(request.BaseURL),
 	})
 	// Qdrant answers NotFound for an unknown point, and also before the collection exists.
 	if status.Code(err) == codes.NotFound {
@@ -142,14 +147,22 @@ func (s searcher) newest(
 			Key:       "date",
 			Direction: qdrant.PtrOf(qdrant.Direction_Desc),
 		}),
-		// Accepts both "https://github.com" (baseUrl) and "github.com" (host).
-		Filter: &qdrant.Filter{
-			Should: []*qdrant.Condition{
-				qdrant.NewMatch("baseUrl", request.BaseURL),
-				qdrant.NewMatch("host", request.BaseURL),
-			},
-		},
+		Filter: siteFilter(request.BaseURL),
 	})
+}
+
+// siteFilter accepts both "https://github.com" (baseUrl) and "github.com" (host).
+// It returns nil, which filters nothing, for an empty site.
+func siteFilter(site string) *qdrant.Filter {
+	if site == "" {
+		return nil
+	}
+	return &qdrant.Filter{
+		Should: []*qdrant.Condition{
+			qdrant.NewMatch("baseUrl", site),
+			qdrant.NewMatch("host", site),
+		},
+	}
 }
 
 func (s searcher) startSpan(

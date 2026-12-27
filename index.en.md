@@ -43,7 +43,7 @@ All services are orchestrated and scaled with `compose.yml`. The `autoscaler` se
 | [news-indexer](https://ghcr.io/heussd/nats-news-analysis/news-indexer)                                         | Golang   | Indexes news and their metadata in Qdrant, in batches of `NATS_CONSUMER_BATCH_SIZE` (default 5). Only the first 8,000 characters or so are embedded. |
 | [raindrop-integration](https://ghcr.io/heussd/nats-news-analysis/raindrop-integration)                         | Golang   | Publishes matches on [raindrop.io](https://raindrop.io/).                                  |
 | [defuddle-server](https://ghcr.io/heussd/defuddle-server)                                                      | Node     | Retrieves full text of web pages.                                                          |
-| [news-search](https://ghcr.io/heussd/nats-news-analysis/news-search) | Golang | Web page and REST API on port 8001 for the hybrid search on the Qdrant index, or for news similar to an indexed article (`like=<article URL>`), with endless scrolling. Read-only and stateless. |
+| [news-search](https://ghcr.io/heussd/nats-news-analysis/news-search) | Golang | Web page and REST API on port 8001 for the hybrid search on the Qdrant index, or for news similar to an indexed article (`like=<article URL>`), both optionally narrowed to one site (`u=<host>`, on the page `site:<host>`), with endless scrolling. Read-only and stateless. |
 
 ### Third party services
 

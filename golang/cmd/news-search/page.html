@@ -359,7 +359,7 @@
             </label>
             <div class="mode-line">
                 <span id="mode"></span>
-                <span class="hints">site:&lt;host&gt; · paste a URL for related</span>
+                <span class="hints">site:&lt;host&gt; narrows · paste a URL for related</span>
             </div>
         </form>
 
@@ -514,7 +514,7 @@
                 const safeTitle = escapeHtml(title);
                 const safeSnippet = escapeHtml(snippet || "No excerpt or content available.");
                 const relatedHtml = url
-                    ? `<a class="result-related" href="?like=${encodeURIComponent(url)}">Find related</a>`
+                    ? `<a class="result-related" href="${escapeHtml(relatedLink(url))}">Find related</a>`
                     : "";
                 const raindropHtml = url
                     ? `<a class="result-related" href="https://app.raindrop.io/my/0/${encodeURIComponent(url)}/" target="_blank" rel="noreferrer">Search Raindrop</a>`
@@ -596,20 +596,39 @@
             });
         }
 
-        // What the prompt asks for: news related to a URL, the newest of a site, or a text search.
+        // A "site:<host>" word anywhere in the prompt; it narrows whatever else is asked for.
+        const SITE_PATTERN = /(?:^|\s)site:\s*(\S*)/i;
+
+        // What the prompt asks for: news related to a URL, a text search, or the newest of a site.
         function describeInput() {
             const value = queryInput.value.trim();
-            if (/^https?:\/\//i.test(value)) {
-                return { mode: "related", text: "similar to this article", params: { like: value } };
+            const site = value.match(SITE_PATTERN);
+            const host = site?.[1] || "";
+            const rest = value.replace(SITE_PATTERN, "").trim();
+            const params = host ? { u: host } : {};
+            const onHost = host ? ` on ${host}` : "";
+            if (/^https?:\/\//i.test(rest)) {
+                params.like = rest.split(/\s+/)[0];
+                return { mode: "related", text: `similar to this article${onHost}`, params };
             }
-            if (value.startsWith("site:")) {
-                const host = value.slice("site:".length).trim();
-                // /search also requires q with u, though it ignores it.
-                const params = host ? { q: value, u: host } : {};
+            if (rest) {
+                params.q = rest;
+                return { mode: "search", text: `meaning + keywords${onHost}`, params };
+            }
+            if (site) {
                 return { mode: "site", text: `newest from ${host || "…"}`, params };
             }
-            const params = value ? { q: value } : {};
             return { mode: "search", text: "meaning + keywords", params };
+        }
+
+        // Keeps the site filter of the search being shown.
+        function relatedLink(url) {
+            const params = new URLSearchParams({ like: url });
+            const host = current.params.get("u");
+            if (host) {
+                params.set("u", host);
+            }
+            return `?${params.toString()}`;
         }
 
         function showMode() {
@@ -786,7 +805,11 @@
         const initialU = (pageParams.get("u") || pageParams.get("baseUrl") || "").trim();
         const initialLike = (pageParams.get("like") || "").trim();
 
-        queryInput.value = initialLike || (initialU ? `site:${initialU}` : initialQ);
+        // Older page addresses repeat the site in q.
+        const initialText = initialU ? initialQ.replace(SITE_PATTERN, "").trim() : initialQ;
+        queryInput.value = [initialLike || initialText, initialU && `site:${initialU}`]
+            .filter(Boolean)
+            .join(" ");
         showMode();
 
         if (queryInput.value) {

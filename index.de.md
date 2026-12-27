@@ -55,7 +55,7 @@ Die Services sind in `compose.yml` beschrieben. Der Autoscaler ([autoscaler/auto
 | [raindrop-integration](https://ghcr.io/heussd/nats-news-analysis/raindrop-integration) | Golang  | Veröffentlicht Treffer auf [raindrop.io](https://raindrop.io/).                                  |
 | [message-browser](https://ghcr.io/heussd/nats-news-analysis/message-browser)           | Golang  | „Timm’s Daily Digest“ auf Port 8002: die Queue `bookmarks`, neueste zuerst, nach Tagen gruppiert, mit endlosem Scrollen und Gelesen-Markierungen im Browser. Leertaste und Umschalt+Leertaste springen zwischen Bookmarks, die Eingabetaste öffnet eines. Bei Bookmarks mit mehreren Analysen kann zwischen den Modellen gewechselt werden. Verlinkt auf `news-search` und je Bookmark auf verwandte News (`NEWS_SEARCH_URL`). Nur lesend und zustandslos. |
 | [defuddle-server](https://ghcr.io/heussd/defuddle-server)                              | Node    | Extrahiert den Volltext von Webseiten.                                                           |
-| [news-search](https://ghcr.io/heussd/nats-news-analysis/news-search) | Golang | Webseite und REST-API auf Port 8001 für die hybride Suche im Qdrant-Index oder nach News, die einem indexierten Artikel ähneln (`like=<Artikel-URL>`), mit endlosem Scrollen. Nur lesend und zustandslos. |
+| [news-search](https://ghcr.io/heussd/nats-news-analysis/news-search) | Golang | Webseite und REST-API auf Port 8001 für die hybride Suche im Qdrant-Index oder nach News, die einem indexierten Artikel ähneln (`like=<Artikel-URL>`), beides optional auf eine Website eingeschränkt (`u=<Host>`, auf der Seite `site:<Host>`), mit endlosem Scrollen. Nur lesend und zustandslos. |
 
 ### Fremd-Services
 
