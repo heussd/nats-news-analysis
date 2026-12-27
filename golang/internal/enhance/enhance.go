@@ -50,7 +50,7 @@ an AI coding assistant that applies the article to my own environment.
 Name the concrete setting, tool or check. No placeholders.
 `
 	retryInterval = 5 * time.Second
-	defaultModels = "qwen4:35b-a3b-q4_K_M,muse-glimmer:30b-mlx"
+	defaultModels = "qwen4:35b-a3b-dflash2-nvfp4,muse-glimmer:30b-mlx"
 )
 
 // Models each analyse every match; the first one's analysis is shown by default.
