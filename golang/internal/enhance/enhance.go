@@ -106,25 +106,24 @@ func waitForModel(
 
 var errTooShort = errors.New("analysis too short")
 
-// Analyse asks a second time if the first answer fails or is too short. The model may think
-// then: slower, but it rarely returns filler.
+// Analyse asks a second time if the first answer fails or is too short.
 func Analyse(
 	ctx context.Context,
 	name string,
 	text string,
 ) (model.Analysis, error) {
-	analysis, err := generate(ctx, name, text, false)
+	analysis, err := generate(ctx, name, text)
 	if err == nil && !analysis.TooShort() {
 		return analysis, nil
 	}
 	slog.WarnContext(
 		ctx,
-		"Trying again with thinking",
+		"Trying again",
 		"model", name,
 		"error", cmp.Or(err, errTooShort),
 	)
 
-	analysis, err = generate(ctx, name, text, "low")
+	analysis, err = generate(ctx, name, text)
 	if err != nil {
 		return model.Analysis{}, err
 	}
@@ -138,7 +137,6 @@ func generate(
 	ctx context.Context,
 	name string,
 	text string,
-	think any,
 ) (model.Analysis, error) {
 	stream := false
 	request := &api.GenerateRequest{
@@ -146,7 +144,8 @@ func generate(
 		System: systemPrompt,
 		Prompt: text,
 		Stream: &stream,
-		Think:  &api.ThinkValue{Value: think},
+		// Muse Glimmer in Ollama is slower with thinking off: it seems to think anyway, hidden and longer.
+		Think:  &api.ThinkValue{Value: "low"},
 		Format: analysisSchema,
 	}
 

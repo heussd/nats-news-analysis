@@ -55,18 +55,18 @@ func fakeOllama(
 	return &thinking
 }
 
-func TestAnalyseRetriesWithThinking(t *testing.T) {
+func TestAnalyseRetriesOnce(t *testing.T) {
 	long := strings.Repeat("word ", 30)
 	tests := map[string]struct {
 		summaries []string
 		thinking  []any
 		fails     bool
 	}{
-		"first answer is good":  {summaries: []string{long}, thinking: []any{false}},
-		"first answer is short": {summaries: []string{"Skip", long}, thinking: []any{false, "low"}},
-		"first answer fails":    {summaries: []string{"", long}, thinking: []any{false, "low"}},
-		"both are short":        {summaries: []string{"Skip", "Skip"}, thinking: []any{false, "low"}, fails: true},
-		"second answer fails":   {summaries: []string{"Skip", ""}, thinking: []any{false, "low"}, fails: true},
+		"first answer is good":  {summaries: []string{long}, thinking: []any{"low"}},
+		"first answer is short": {summaries: []string{"Skip", long}, thinking: []any{"low", "low"}},
+		"first answer fails":    {summaries: []string{"", long}, thinking: []any{"low", "low"}},
+		"both are short":        {summaries: []string{"Skip", "Skip"}, thinking: []any{"low", "low"}, fails: true},
+		"second answer fails":   {summaries: []string{"Skip", ""}, thinking: []any{"low", "low"}, fails: true},
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
