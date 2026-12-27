@@ -2,9 +2,9 @@
   "uid": "overview",
   "title": "Overview",
   "tags": [
-    "nats"
+    "overview"
   ],
-  "description": "All consumers along the processing pipeline: feed-urls → article-urls → news → matches → enhanced-matches.",
+  "description": "Pipeline, queues, services, NATS and Qdrant at a glance. Traces and logs: see the Tracing dashboard.",
   "timezone": "browser",
   "refresh": "10s",
   "time": {
@@ -16,19 +16,10 @@
   "graphTooltip": 1,
   "links": [
     {
-      "title": "NATS dashboards",
+      "title": "Dashboards",
       "type": "dashboards",
-      "tags": [
-        "nats"
-      ],
+      "tags": [],
       "asDropdown": true
-    },
-    {
-      "title": "Qdrant dashboard",
-      "type": "link",
-      "url": "/d/qdrant_prom_only_divakar",
-      "keepTime": true,
-      "icon": "dashboard"
     },
     {
       "title": "Message browser",
@@ -70,9 +61,8 @@
   },
   "panels": [
     {
-      "id": 9,
       "type": "stat",
-      "title": "Replicas (autoscaler)",
+      "title": "feed-urls",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -83,31 +73,1145 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (service) (autoscaler_replicas)",
           "refId": "A",
-          "legendFormat": "{{service}}",
-          "instant": true
+          "expr": "sum(increase(jetstream_stream_last_seq{stream_name=\"feed-urls\"}[$__range]))",
+          "legendFormat": "in (range)",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "sum(jetstream_consumer_num_pending{stream_name=\"feed-urls\"}) + sum(jetstream_consumer_num_ack_pending{stream_name=\"feed-urls\"})",
+          "legendFormat": "waiting"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "C",
+          "expr": "sum(jetstream_stream_total_messages{stream_name=\"feed-urls\"})",
+          "legendFormat": "total"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "short",
           "decimals": 0,
-          "links": [
-            {
-              "title": "Autoscaler dashboard",
-              "url": "/d/autoscaler?${__url_time_range}"
-            }
-          ]
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
         },
         "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "textMode": "value_and_name",
+        "orientation": "vertical"
       },
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 24,
+        "w": 4,
         "h": 4
+      },
+      "id": 1
+    },
+    {
+      "type": "stat",
+      "title": "article-urls",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum(increase(jetstream_stream_last_seq{stream_name=\"article-urls\"}[$__range]))",
+          "legendFormat": "in (range)",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "sum(jetstream_consumer_num_pending{stream_name=\"article-urls\"}) + sum(jetstream_consumer_num_ack_pending{stream_name=\"article-urls\"})",
+          "legendFormat": "waiting"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "C",
+          "expr": "sum(jetstream_stream_total_messages{stream_name=\"article-urls\"})",
+          "legendFormat": "total"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "textMode": "value_and_name",
+        "orientation": "vertical"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "id": 2
+    },
+    {
+      "type": "stat",
+      "title": "news",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum(increase(jetstream_stream_last_seq{stream_name=\"news\"}[$__range]))",
+          "legendFormat": "in (range)",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "sum(jetstream_consumer_num_pending{stream_name=\"news\"}) + sum(jetstream_consumer_num_ack_pending{stream_name=\"news\"})",
+          "legendFormat": "waiting"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "C",
+          "expr": "sum(jetstream_stream_total_messages{stream_name=\"news\"})",
+          "legendFormat": "total"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "textMode": "value_and_name",
+        "orientation": "vertical"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "id": 3
+    },
+    {
+      "type": "stat",
+      "title": "matches",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum(increase(jetstream_stream_last_seq{stream_name=\"matches\"}[$__range]))",
+          "legendFormat": "in (range)",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "sum(jetstream_consumer_num_pending{stream_name=\"matches\"}) + sum(jetstream_consumer_num_ack_pending{stream_name=\"matches\"})",
+          "legendFormat": "waiting"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "C",
+          "expr": "sum(jetstream_stream_total_messages{stream_name=\"matches\"})",
+          "legendFormat": "total"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "textMode": "value_and_name",
+        "orientation": "vertical"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "id": 4
+    },
+    {
+      "type": "stat",
+      "title": "enhanced-matches",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum(increase(jetstream_stream_last_seq{stream_name=\"enhanced-matches\"}[$__range]))",
+          "legendFormat": "in (range)",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "sum(jetstream_consumer_num_pending{stream_name=\"enhanced-matches\"}) + sum(jetstream_consumer_num_ack_pending{stream_name=\"enhanced-matches\"})",
+          "legendFormat": "waiting"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "C",
+          "expr": "sum(jetstream_stream_total_messages{stream_name=\"enhanced-matches\"})",
+          "legendFormat": "total"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "textMode": "value_and_name",
+        "orientation": "vertical"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "id": 5
+    },
+    {
+      "type": "stat",
+      "title": "bookmarks",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum(increase(jetstream_stream_last_seq{stream_name=\"bookmarks\"}[$__range]))",
+          "legendFormat": "in (range)",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "sum(jetstream_stream_total_messages{stream_name=\"bookmarks\"})",
+          "legendFormat": "total"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "textMode": "value_and_name",
+        "orientation": "vertical"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "id": 6
+    },
+    {
+      "type": "timeseries",
+      "title": "Matches, enhanced matches, bookmarks: total messages",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (stream_name) (jetstream_stream_total_messages{stream_name=~\"matches|enhanced-matches|bookmarks\"})",
+          "legendFormat": "{{stream_name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "lastNotNull",
+            "delta"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 16,
+        "h": 8
+      },
+      "id": 7
+    },
+    {
+      "type": "stat",
+      "title": "Defuddle 2xx",
+      "description": "",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"defuddle\"} | json status=\"res.statusCode\", msg=\"msg\", rt=\"responseTime\" | msg=\"request completed\" | status=~\"2..\" [$__range])) / sum(count_over_time({service_name=\"defuddle\"} | json status=\"res.statusCode\", msg=\"msg\", rt=\"responseTime\" | msg=\"request completed\" [$__range]))",
+          "refId": "A",
+          "legendFormat": "",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.6
+              },
+              {
+                "color": "green",
+                "value": 0.85
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "id": 8,
+      "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 3,
+        "h": 3
       }
+    },
+    {
+      "type": "stat",
+      "title": "4xx",
+      "description": "",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"defuddle\"} | json status=\"res.statusCode\", msg=\"msg\", rt=\"responseTime\" | msg=\"request completed\" | status=~\"4..\" [$__range])) or vector(0)",
+          "refId": "A",
+          "legendFormat": "",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "orange",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "id": 9,
+      "gridPos": {
+        "x": 19,
+        "y": 4,
+        "w": 3,
+        "h": 3
+      }
+    },
+    {
+      "type": "stat",
+      "title": "5xx",
+      "description": "502 = defuddle could not fetch the target page (see the upstream status panels below).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"defuddle\"} | json status=\"res.statusCode\", msg=\"msg\", rt=\"responseTime\" | msg=\"request completed\" | status=~\"5..\" [$__range])) or vector(0)",
+          "refId": "A",
+          "legendFormat": "",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "id": 10,
+      "gridPos": {
+        "x": 22,
+        "y": 4,
+        "w": 2,
+        "h": 3
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Defuddle responses / min by status code",
+      "description": "From defuddle's \"request completed\" log lines (res.statusCode).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (status) (count_over_time({service_name=\"defuddle\"} | json status=\"res.statusCode\", msg=\"msg\", rt=\"responseTime\" | msg=\"request completed\" [$__interval]))",
+          "refId": "A",
+          "legendFormat": "{{status}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^2\\d\\d$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^3\\d\\d$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^4\\d\\d$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^5\\d\\d$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "interval": "1m",
+      "id": 11,
+      "gridPos": {
+        "x": 16,
+        "y": 7,
+        "w": 8,
+        "h": 5
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "Digestion funnel",
+      "description": "How many items survive each step in the selected time range.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"article-feeder\",span_name=\"process feed-urls\"}[$__range]))",
+          "legendFormat": "Feeds polled",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"article-feeder\",span_name=\"publish article-urls\"}[$__range]))",
+          "legendFormat": "Articles discovered",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "C",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"news-feeder\",span_name=\"POST defuddle\",status_code!=\"STATUS_CODE_ERROR\"}[$__range]))",
+          "legendFormat": "Full text extracted",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "D",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"news-feeder\",span_name=~\"publish news.*\"}[$__range]))",
+          "legendFormat": "News published",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "E",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{span_name=\"publish matches\"}[$__range]))",
+          "legendFormat": "Matched",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "F",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"raindrop-integration\",span_name=\"POST raindrop\",status_code!=\"STATUS_CODE_ERROR\"}[$__range]))",
+          "legendFormat": "Bookmarked",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 7,
+        "h": 7
+      },
+      "id": 12
+    },
+    {
+      "type": "timeseries",
+      "title": "Items / min (log scale)",
+      "description": "Items per minute leaving each step. Diamonds are exemplars: click one to open the trace.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum(rate(traces_spanmetrics_calls_total{service=\"article-feeder\",span_name=\"process feed-urls\"}[$__rate_interval])) * 60",
+          "legendFormat": "Feeds polled",
+          "exemplar": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "sum(rate(traces_spanmetrics_calls_total{service=\"article-feeder\",span_name=\"publish article-urls\"}[$__rate_interval])) * 60",
+          "legendFormat": "Articles discovered",
+          "exemplar": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "C",
+          "expr": "sum(rate(traces_spanmetrics_calls_total{service=\"news-feeder\",span_name=~\"publish news.*\"}[$__rate_interval])) * 60",
+          "legendFormat": "News digested",
+          "exemplar": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "D",
+          "expr": "sum(rate(traces_spanmetrics_calls_total{service=\"news-indexer\",span_kind=\"SPAN_KIND_CONSUMER\"}[$__rate_interval])) * 60",
+          "legendFormat": "Indexed",
+          "exemplar": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "E",
+          "expr": "sum(rate(traces_spanmetrics_calls_total{span_name=\"publish matches\"}[$__rate_interval])) * 60",
+          "legendFormat": "Matches",
+          "exemplar": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "F",
+          "expr": "sum(rate(traces_spanmetrics_calls_total{service=\"raindrop-integration\",span_name=\"POST raindrop\",status_code!=\"STATUS_CODE_ERROR\"}[$__rate_interval])) * 60",
+          "legendFormat": "Bookmarked",
+          "exemplar": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "spanNulls": true,
+            "scaleDistribution": {
+              "type": "log",
+              "log": 10
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "mean"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "x": 7,
+        "y": 12,
+        "w": 11,
+        "h": 7
+      },
+      "id": 13
+    },
+    {
+      "type": "gauge",
+      "title": "Yield",
+      "description": "Success ratios between steps in the selected time range. Match rate is the share of news worth bookmarking.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"article-feeder\",span_name=\"GET rss-feed\",status_code!=\"STATUS_CODE_ERROR\"}[$__range])) / clamp_min(sum(increase(traces_spanmetrics_calls_total{service=\"article-feeder\",span_name=\"GET rss-feed\"}[$__range])), 1)",
+          "legendFormat": "Feeds reachable",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"news-feeder\",span_name=\"process article-urls\",status_code!=\"STATUS_CODE_ERROR\"}[$__range])) / clamp_min(sum(increase(traces_spanmetrics_calls_total{service=\"news-feeder\",span_name=\"process article-urls\"}[$__range])), 1)",
+          "legendFormat": "Articles extracted",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "C",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"news-indexer\",span_kind=\"SPAN_KIND_CONSUMER\"}[$__range])) / clamp_min(sum(increase(traces_spanmetrics_calls_total{service=\"news-feeder\",span_name=~\"publish news.*\"}[$__range])), 1)",
+          "legendFormat": "News indexed",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "D",
+          "expr": "sum(increase(traces_spanmetrics_calls_total{span_name=\"publish matches\"}[$__range])) / clamp_min(sum(increase(traces_spanmetrics_calls_total{service=\"news-feeder\",span_name=~\"publish news.*\"}[$__range])), 1)",
+          "legendFormat": "Match rate",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 1,
+          "min": 0,
+          "max": 1,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.7
+              },
+              {
+                "color": "green",
+                "value": 0.9
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "News indexed"
+            },
+            "properties": [
+              {
+                "id": "max",
+                "value": 1.2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Match rate"
+            },
+            "properties": [
+              {
+                "id": "max",
+                "value": 0.25
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showThresholdLabels": false,
+        "sizing": "auto",
+        "minVizWidth": 75,
+        "minVizHeight": 75,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 12,
+        "w": 6,
+        "h": 7
+      },
+      "id": 14
     },
     {
       "type": "table",
@@ -156,6 +1260,16 @@
           "refId": "D",
           "instant": true,
           "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_join(sum by (stage, stream_name, consumer_name) (jetstream_consumer_num_waiting{stream_name=~\"$stage\"}), \"queue_consumer\", \"/\", \"stream_name\", \"consumer_name\")",
+          "refId": "E",
+          "instant": true,
+          "format": "table"
         }
       ],
       "transformations": [
@@ -182,7 +1296,8 @@
                 "Value #A",
                 "Value #B",
                 "Value #C",
-                "Value #D"
+                "Value #D",
+                "Value #E"
               ]
             }
           }
@@ -195,7 +1310,8 @@
               "Value #A": "Pending",
               "Value #B": "In flight",
               "Value #C": "Redelivered",
-              "Value #D": "Last delivery"
+              "Value #D": "Last delivery",
+              "Value #E": "Waiting pulls"
             }
           }
         }
@@ -255,18 +1371,17 @@
         "showHeader": true,
         "cellHeight": "sm"
       },
-      "id": 2,
+      "id": 15,
       "gridPos": {
         "x": 0,
-        "y": 4,
-        "w": 24,
+        "y": 19,
+        "w": 17,
         "h": 9
       }
     },
     {
       "type": "timeseries",
-      "title": "matches total messages (ever)",
-      "description": "Last sequence number of stream 'matches': counts every message ever published, unaffected by retention.",
+      "title": "Errors / s by step",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -277,203 +1392,34 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(jetstream_stream_last_seq{stream_name=\"matches\"})",
           "refId": "A",
-          "legendFormat": "matches"
+          "expr": "sum by (service, span_name) (rate(traces_spanmetrics_calls_total{status_code=\"STATUS_CODE_ERROR\"}[$__rate_interval]))",
+          "legendFormat": "{{service}}: {{span_name}}"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "none",
-          "decimals": 0
+          "unit": "short"
         },
         "overrides": []
-      },
-      "id": 7,
-      "gridPos": {
-        "x": 0,
-        "y": 13,
-        "w": 24,
-        "h": 8
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Qdrant points per collection",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (id) (collection_points)",
-          "refId": "A",
-          "legendFormat": "{{id}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "decimals": 0
-        },
-        "overrides": []
-      },
-      "id": 6,
-      "gridPos": {
-        "x": 0,
-        "y": 21,
-        "w": 24,
-        "h": 8
-      }
-    },
-    {
-      "type": "table",
-      "title": "Core stack containers",
-      "description": "Containers per compose service in the news-analysis machine (cAdvisor) that were seen in the last 60s. Services that ran within the time range but have no container now show 0 instances.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "count by (container_label_com_docker_compose_service) (container_last_seen{container_label_com_docker_compose_service!=\"\"} > time() - 60) or 0 * group by (container_label_com_docker_compose_service) (last_over_time(container_last_seen{container_label_com_docker_compose_service!=\"\"}[$__range]))",
-          "refId": "A",
-          "instant": true,
-          "format": "table"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "time() - min by (container_label_com_docker_compose_service) (container_start_time_seconds and on (id) (container_last_seen{container_label_com_docker_compose_service!=\"\"} > time() - 60))",
-          "refId": "B",
-          "instant": true,
-          "format": "table"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (container_label_com_docker_compose_service) (rate(container_cpu_usage_seconds_total[1m]) and on (id) (container_last_seen{container_label_com_docker_compose_service!=\"\"} > time() - 60))",
-          "refId": "C",
-          "instant": true,
-          "format": "table"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (container_label_com_docker_compose_service) (container_memory_working_set_bytes and on (id) (container_last_seen{container_label_com_docker_compose_service!=\"\"} > time() - 60))",
-          "refId": "D",
-          "instant": true,
-          "format": "table"
-        }
-      ],
-      "transformations": [
-        {
-          "id": "merge",
-          "options": {}
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "container_label_com_docker_compose_service"
-              }
-            ]
-          }
-        },
-        {
-          "id": "filterFieldsByName",
-          "options": {
-            "include": {
-              "names": [
-                "container_label_com_docker_compose_service",
-                "Value #A",
-                "Value #B",
-                "Value #C",
-                "Value #D"
-              ]
-            }
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "renameByName": {
-              "container_label_com_docker_compose_service": "Service",
-              "Value #A": "Instances",
-              "Value #B": "Uptime",
-              "Value #C": "CPU",
-              "Value #D": "Memory"
-            }
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Uptime"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "s"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "CPU"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "percentunit"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Memory"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "bytes"
-              }
-            ]
-          }
-        ]
       },
       "options": {
-        "showHeader": true,
-        "cellHeight": "sm"
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
       },
-      "id": 8,
       "gridPos": {
-        "x": 0,
-        "y": 37,
-        "w": 24,
+        "x": 17,
+        "y": 19,
+        "w": 7,
         "h": 9
-      }
+      },
+      "id": 16
     },
     {
       "type": "timeseries",
@@ -488,8 +1434,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (stream_name, consumer_name) (jetstream_consumer_num_pending{stream_name=~\"$stage\"})",
           "refId": "A",
+          "expr": "sum by (stream_name, consumer_name) (jetstream_consumer_num_pending{stream_name=~\"$stage\"})",
           "legendFormat": "{{stream_name}}/{{consumer_name}}"
         }
       ],
@@ -500,45 +1446,23 @@
         },
         "overrides": []
       },
-      "id": 3,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
       "gridPos": {
         "x": 0,
-        "y": 29,
+        "y": 28,
         "w": 8,
-        "h": 8
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Throughput (acked msgs/min)",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
+        "h": 6
       },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_consumer_seq{stream_name=~\"$stage\"}[$__rate_interval])) * 60",
-          "refId": "A",
-          "legendFormat": "{{stream_name}}/{{consumer_name}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "id": 4,
-      "gridPos": {
-        "x": 8,
-        "y": 29,
-        "w": 8,
-        "h": 8
-      }
+      "id": 17
     },
     {
       "type": "timeseries",
@@ -553,8 +1477,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (stream_name, consumer_name) (jetstream_consumer_num_ack_pending{stream_name=~\"$stage\"})",
           "refId": "A",
+          "expr": "sum by (stream_name, consumer_name) (jetstream_consumer_num_ack_pending{stream_name=~\"$stage\"})",
           "legendFormat": "{{stream_name}}/{{consumer_name}}"
         }
       ],
@@ -565,13 +1489,766 @@
         },
         "overrides": []
       },
-      "id": 5,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 28,
+        "w": 8,
+        "h": 6
+      },
+      "id": 18
+    },
+    {
+      "type": "timeseries",
+      "title": "Acked msgs / min",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_consumer_seq{stream_name=~\"$stage\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{stream_name}}/{{consumer_name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
       "gridPos": {
         "x": 16,
-        "y": 29,
+        "y": 28,
         "w": 8,
-        "h": 8
-      }
+        "h": 6
+      },
+      "id": 19
+    },
+    {
+      "type": "row",
+      "title": "Infrastructure (services, containers, NATS, Qdrant)",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "type": "table",
+          "title": "Core stack containers",
+          "description": "Containers per compose service in the news-analysis machine (cAdvisor) that were seen in the last 60s. Services that ran within the time range but have no container now show 0 instances.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "count by (container_label_com_docker_compose_service) (container_last_seen{container_label_com_docker_compose_service!=\"\"} > time() - 60) or 0 * group by (container_label_com_docker_compose_service) (last_over_time(container_last_seen{container_label_com_docker_compose_service!=\"\"}[$__range]))",
+              "refId": "A",
+              "instant": true,
+              "format": "table"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "time() - min by (container_label_com_docker_compose_service) (container_start_time_seconds and on (id) (container_last_seen{container_label_com_docker_compose_service!=\"\"} > time() - 60))",
+              "refId": "B",
+              "instant": true,
+              "format": "table"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (container_label_com_docker_compose_service) (rate(container_cpu_usage_seconds_total[1m]) and on (id) (container_last_seen{container_label_com_docker_compose_service!=\"\"} > time() - 60))",
+              "refId": "C",
+              "instant": true,
+              "format": "table"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (container_label_com_docker_compose_service) (container_memory_working_set_bytes and on (id) (container_last_seen{container_label_com_docker_compose_service!=\"\"} > time() - 60))",
+              "refId": "D",
+              "instant": true,
+              "format": "table"
+            }
+          ],
+          "transformations": [
+            {
+              "id": "merge",
+              "options": {}
+            },
+            {
+              "id": "sortBy",
+              "options": {
+                "sort": [
+                  {
+                    "field": "container_label_com_docker_compose_service"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "filterFieldsByName",
+              "options": {
+                "include": {
+                  "names": [
+                    "container_label_com_docker_compose_service",
+                    "Value #A",
+                    "Value #B",
+                    "Value #C",
+                    "Value #D"
+                  ]
+                }
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "renameByName": {
+                  "container_label_com_docker_compose_service": "Service",
+                  "Value #A": "Instances",
+                  "Value #B": "Uptime",
+                  "Value #C": "CPU",
+                  "Value #D": "Memory"
+                }
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Uptime"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "s"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "CPU"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "percentunit"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Memory"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "bytes"
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm"
+          },
+          "id": 21,
+          "gridPos": {
+            "x": 0,
+            "y": 35,
+            "w": 16,
+            "h": 12
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Replicas (autoscaler)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A",
+              "expr": "max by (service) (autoscaler_replicas)",
+              "legendFormat": "{{service}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "gridPos": {
+            "x": 16,
+            "y": 35,
+            "w": 8,
+            "h": 12
+          },
+          "id": 22
+        },
+        {
+          "type": "timeseries",
+          "title": "p95 latency by step",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (le, service, span_name) (rate(traces_spanmetrics_latency_bucket{span_kind!=\"SPAN_KIND_PRODUCER\"}[$__rate_interval])))",
+              "legendFormat": "{{service}}: {{span_name}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 47,
+            "w": 8,
+            "h": 7
+          },
+          "id": 23
+        },
+        {
+          "type": "timeseries",
+          "title": "Container CPU (cores)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A",
+              "expr": "sum by (container_label_com_docker_compose_service) (rate(container_cpu_usage_seconds_total{container_label_com_docker_compose_service!=\"\"}[1m]))",
+              "legendFormat": "{{container_label_com_docker_compose_service}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "gridPos": {
+            "x": 8,
+            "y": 47,
+            "w": 8,
+            "h": 7
+          },
+          "id": 24
+        },
+        {
+          "type": "timeseries",
+          "title": "Container memory (working set)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A",
+              "expr": "sum by (container_label_com_docker_compose_service) (container_memory_working_set_bytes{container_label_com_docker_compose_service!=\"\"})",
+              "legendFormat": "{{container_label_com_docker_compose_service}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "gridPos": {
+            "x": 16,
+            "y": 47,
+            "w": 8,
+            "h": 7
+          },
+          "id": 25
+        },
+        {
+          "type": "timeseries",
+          "title": "NATS msgs / s",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A",
+              "expr": "sum(rate(gnatsd_varz_in_msgs[$__rate_interval]))",
+              "legendFormat": "in"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "B",
+              "expr": "sum(rate(gnatsd_varz_out_msgs[$__rate_interval]))",
+              "legendFormat": "out"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 54,
+            "w": 6,
+            "h": 6
+          },
+          "id": 26
+        },
+        {
+          "type": "timeseries",
+          "title": "NATS CPU",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A",
+              "expr": "gnatsd_varz_cpu",
+              "legendFormat": "CPU"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "gridPos": {
+            "x": 6,
+            "y": 54,
+            "w": 6,
+            "h": 6
+          },
+          "id": 27
+        },
+        {
+          "type": "timeseries",
+          "title": "NATS memory and JetStream storage",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A",
+              "expr": "sum(gnatsd_varz_mem)",
+              "legendFormat": "server memory"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "B",
+              "expr": "sum(gnatsd_varz_jetstream_stats_memory)",
+              "legendFormat": "JetStream memory"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "C",
+              "expr": "sum(gnatsd_varz_jetstream_stats_storage)",
+              "legendFormat": "JetStream storage"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 54,
+            "w": 6,
+            "h": 6
+          },
+          "id": 28
+        },
+        {
+          "type": "timeseries",
+          "title": "Qdrant points per collection",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A",
+              "expr": "sum by (id) (collection_points)",
+              "legendFormat": "{{id}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "gridPos": {
+            "x": 18,
+            "y": 54,
+            "w": 6,
+            "h": 6
+          },
+          "id": 29
+        },
+        {
+          "type": "timeseries",
+          "title": "Qdrant gRPC requests / s",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A",
+              "expr": "sum by (endpoint) (rate(grpc_responses_total[$__rate_interval]))",
+              "legendFormat": "{{endpoint}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "reqps"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 60,
+            "w": 6,
+            "h": 6
+          },
+          "id": 30
+        },
+        {
+          "type": "timeseries",
+          "title": "Qdrant gRPC p95",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (le, endpoint) (rate(grpc_responses_duration_seconds_bucket[5m])))",
+              "legendFormat": "{{endpoint}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "gridPos": {
+            "x": 6,
+            "y": 60,
+            "w": 6,
+            "h": 6
+          },
+          "id": 31
+        },
+        {
+          "type": "timeseries",
+          "title": "Qdrant memory",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A",
+              "expr": "memory_resident_bytes",
+              "legendFormat": "resident"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "B",
+              "expr": "memory_allocated_bytes",
+              "legendFormat": "allocated"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 60,
+            "w": 6,
+            "h": 6
+          },
+          "id": 32
+        },
+        {
+          "type": "timeseries",
+          "title": "Qdrant optimizations running",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A",
+              "expr": "collection_running_optimizations",
+              "legendFormat": "{{id}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "gridPos": {
+            "x": 18,
+            "y": 60,
+            "w": 6,
+            "h": 6
+          },
+          "id": 33
+        }
+      ],
+      "id": 20
     }
   ]
 }
