@@ -6,7 +6,7 @@
   ],
   "description": "Pipeline, queues, services, NATS and Qdrant at a glance. Traces and logs: see the Tracing dashboard.",
   "timezone": "browser",
-  "refresh": "10s",
+  "refresh": "5s",
   "time": {
     "from": "now-6h",
     "to": "now"
@@ -45,6 +45,49 @@
   ],
   "templating": {
     "list": [
+      {
+        "name": "code",
+        "label": "Code",
+        "type": "custom",
+        "query": "All : .*,2xx : 2..,4xx : 4..,5xx : 5..,200 : 200,502 : 502",
+        "options": [
+          {
+            "text": "All",
+            "value": ".*",
+            "selected": true
+          },
+          {
+            "text": "2xx",
+            "value": "2..",
+            "selected": false
+          },
+          {
+            "text": "4xx",
+            "value": "4..",
+            "selected": false
+          },
+          {
+            "text": "5xx",
+            "value": "5..",
+            "selected": false
+          },
+          {
+            "text": "200",
+            "value": "200",
+            "selected": false
+          },
+          {
+            "text": "502",
+            "value": "502",
+            "selected": false
+          }
+        ],
+        "current": {
+          "text": "All",
+          "value": ".*"
+        },
+        "allowCustomValue": true
+      },
       {
         "name": "stage",
         "label": "Stage",
@@ -535,10 +578,10 @@
         }
       },
       "gridPos": {
-        "x": 0,
-        "y": 4,
-        "w": 16,
-        "h": 8
+        "x": 12,
+        "y": 22,
+        "w": 12,
+        "h": 6
       },
       "id": 7
     },
@@ -586,7 +629,13 @@
                 "value": 0.85
               }
             ]
-          }
+          },
+          "links": [
+            {
+              "title": "Filter URL table",
+              "url": "/d/overview/overview?var-code=2..&${__url_time_range}&${stage:queryparam}"
+            }
+          ]
         },
         "overrides": []
       },
@@ -604,8 +653,8 @@
       },
       "id": 8,
       "gridPos": {
-        "x": 16,
-        "y": 4,
+        "x": 0,
+        "y": 13,
         "w": 3,
         "h": 3
       }
@@ -646,7 +695,13 @@
                 "value": null
               }
             ]
-          }
+          },
+          "links": [
+            {
+              "title": "Filter URL table",
+              "url": "/d/overview/overview?var-code=4..&${__url_time_range}&${stage:queryparam}"
+            }
+          ]
         },
         "overrides": []
       },
@@ -664,8 +719,8 @@
       },
       "id": 9,
       "gridPos": {
-        "x": 19,
-        "y": 4,
+        "x": 0,
+        "y": 16,
         "w": 3,
         "h": 3
       }
@@ -706,7 +761,13 @@
                 "value": null
               }
             ]
-          }
+          },
+          "links": [
+            {
+              "title": "Filter URL table",
+              "url": "/d/overview/overview?var-code=5..&${__url_time_range}&${stage:queryparam}"
+            }
+          ]
         },
         "overrides": []
       },
@@ -724,9 +785,9 @@
       },
       "id": 10,
       "gridPos": {
-        "x": 22,
-        "y": 4,
-        "w": 2,
+        "x": 0,
+        "y": 19,
+        "w": 3,
         "h": 3
       }
     },
@@ -764,7 +825,13 @@
               "group": "A"
             },
             "showPoints": "never"
-          }
+          },
+          "links": [
+            {
+              "title": "Filter URL table",
+              "url": "/d/overview/overview?var-code=${__field.labels.status}&${__url_time_range}&${stage:queryparam}"
+            }
+          ]
         },
         "overrides": [
           {
@@ -845,16 +912,91 @@
       "interval": "1m",
       "id": 11,
       "gridPos": {
-        "x": 16,
-        "y": 7,
-        "w": 8,
-        "h": 5
+        "x": 3,
+        "y": 13,
+        "w": 9,
+        "h": 9
       }
     },
     {
-      "type": "bargauge",
+      "type": "table",
+      "title": "Defuddle results per base URL",
+      "description": "From news-feeder's log lines. Failures count every attempt (up to 3 per article). Successes are shown as 200, under the domain Defuddle reports.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "sum by (base_url, code) (count_over_time({service_name=\"news-feeder\"} |~ \"Failed to retrieve full text for url|Defuddle request failed\" | exception_message=~\".*status code [0-9]+\" | label_format base_url=`{{ regexReplaceAll \"^https?://([^/?#]+).*\" .url \"${1}\" }}`, code=`{{ regexReplaceAll \".*status code \" .exception_message \"\" }}` | code=~\"$code\" [$__range])) or sum by (base_url, code) (count_over_time({service_name=\"news-feeder\"} |= \"News feeding complete\" | label_format base_url=`{{ .domain }}`, code=`200` | code=~\"$code\" [$__range]))",
+          "queryType": "instant"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {}
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "Time": 0,
+              "base_url": 1,
+              "code": 2,
+              "Value #A": 3
+            },
+            "renameByName": {
+              "base_url": "Base URL",
+              "code": "Code",
+              "Value #A": "Count",
+              "Value": "Count"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Count",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "id": 36,
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": "table",
       "title": "Digestion funnel",
-      "description": "How many items survive each step in the selected time range.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -865,106 +1007,302 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "expr": "label_join(sum by (stage, stream_name, consumer_name) (jetstream_consumer_num_pending{stream_name=~\"$stage\"}), \"queue_consumer\", \"/\", \"stream_name\", \"consumer_name\")",
           "refId": "A",
-          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"article-feeder\",span_name=\"process feed-urls\"}[$__range]))",
-          "legendFormat": "Feeds polled",
           "instant": true,
-          "range": false
+          "format": "table"
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "expr": "label_join(sum by (stage, stream_name, consumer_name) (jetstream_consumer_num_ack_pending{stream_name=~\"$stage\"}), \"queue_consumer\", \"/\", \"stream_name\", \"consumer_name\")",
           "refId": "B",
-          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"article-feeder\",span_name=\"publish article-urls\"}[$__range]))",
-          "legendFormat": "Articles discovered",
           "instant": true,
-          "range": false
+          "format": "table"
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "expr": "label_join(sum by (stage, stream_name, consumer_name) (jetstream_consumer_num_redelivered{stream_name=~\"$stage\"}), \"queue_consumer\", \"/\", \"stream_name\", \"consumer_name\")",
           "refId": "C",
-          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"news-feeder\",span_name=\"POST defuddle\",status_code!=\"STATUS_CODE_ERROR\"}[$__range]))",
-          "legendFormat": "Full text extracted",
           "instant": true,
-          "range": false
+          "format": "table"
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "expr": "label_join(min by (stage, stream_name, consumer_name) (jetstream_consumer_last_delivery_seconds{stream_name=~\"$stage\"}), \"queue_consumer\", \"/\", \"stream_name\", \"consumer_name\")",
           "refId": "D",
-          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"news-feeder\",span_name=~\"publish news.*\"}[$__range]))",
-          "legendFormat": "News published",
           "instant": true,
-          "range": false
+          "format": "table"
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "expr": "label_join(sum by (stage, stream_name, consumer_name) (jetstream_consumer_num_waiting{stream_name=~\"$stage\"}), \"queue_consumer\", \"/\", \"stream_name\", \"consumer_name\")",
           "refId": "E",
-          "expr": "sum(increase(traces_spanmetrics_calls_total{span_name=\"publish matches\"}[$__range]))",
-          "legendFormat": "Matched",
           "instant": true,
-          "range": false
+          "format": "table"
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "refId": "F",
-          "expr": "sum(increase(traces_spanmetrics_calls_total{service=\"raindrop-integration\",span_name=\"POST raindrop\",status_code!=\"STATUS_CODE_ERROR\"}[$__range]))",
-          "legendFormat": "Bookmarked",
+          "expr": "label_join(round(sum by (stream_name, consumer_name) (increase(jetstream_consumer_delivered_consumer_seq{stream_name=~\"$stage\"}[$__range])) or sum by (stream_name, consumer_name) (jetstream_consumer_num_pending{stream_name=~\"$stage\"}) * 0) + sum by (stream_name, consumer_name) (jetstream_consumer_num_pending{stream_name=~\"$stage\"}), \"queue_consumer\", \"/\", \"stream_name\", \"consumer_name\")",
+          "refId": "G",
           "instant": true,
-          "range": false
+          "format": "table"
         }
       ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "locale",
-          "min": 0,
-          "color": {
-            "mode": "thresholds"
-          },
-          "decimals": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
               {
-                "color": "green",
-                "value": null
+                "field": "stage"
               }
             ]
           }
         },
-        "overrides": []
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "queue_consumer",
+                "Value #G",
+                "Value #A",
+                "Value #B",
+                "Value #C",
+                "Value #D",
+                "Value #E"
+              ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "queue_consumer": "Consumer",
+              "Value #A": "Pending",
+              "Value #B": "In flight",
+              "Value #C": "Redelivered",
+              "Value #D": "Last delivery",
+              "Value #E": "Waiting",
+              "Value #G": "Total"
+            },
+            "indexByName": {}
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "binary",
+            "binary": {
+              "left": "Pending",
+              "operator": "/",
+              "right": "Total"
+            },
+            "alias": "Pending share"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Consumer": 0,
+              "Pending share": 1,
+              "Total": 2,
+              "Pending": 3,
+              "In flight": 4,
+              "Redelivered": 5,
+              "Last delivery": 6,
+              "Waiting": 7
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "minWidth": 60
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Consumer"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 195
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Total"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pending"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "In flight"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Redelivered"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 105
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last delivery"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              },
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Waiting"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 75
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pending share"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 1
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 130
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "nan",
+                      "result": {
+                        "text": "0.0%"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
       },
       "options": {
-        "orientation": "horizontal",
-        "showUnfilled": true,
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        }
+        "showHeader": true,
+        "cellHeight": "sm"
       },
+      "id": 12,
       "gridPos": {
         "x": 0,
-        "y": 12,
-        "w": 7,
-        "h": 7
+        "y": 4,
+        "w": 18,
+        "h": 9
       },
-      "id": 12
+      "description": "One row per consumer. Total: messages delivered in the selected time range (repeat deliveries included) plus those pending at its end. The bar shows pending relative to that total. The other columns are the state at the end of the range."
     },
     {
       "type": "timeseries",
@@ -1031,6 +1369,16 @@
             "uid": "prometheus"
           },
           "refId": "F",
+          "expr": "sum(rate(traces_spanmetrics_calls_total{service=\"match-enhancer\",span_name=\"publish enhanced-matches\"}[$__rate_interval])) * 60",
+          "legendFormat": "Enhanced",
+          "exemplar": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "G",
           "expr": "sum(rate(traces_spanmetrics_calls_total{service=\"raindrop-integration\",span_name=\"POST raindrop\",status_code!=\"STATUS_CODE_ERROR\"}[$__rate_interval])) * 60",
           "legendFormat": "Bookmarked",
           "exemplar": true
@@ -1065,10 +1413,10 @@
         }
       },
       "gridPos": {
-        "x": 7,
-        "y": 12,
-        "w": 11,
-        "h": 7
+        "x": 0,
+        "y": 22,
+        "w": 12,
+        "h": 6
       },
       "id": 13
     },
@@ -1207,177 +1555,11 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 12,
+        "y": 4,
         "w": 6,
-        "h": 7
+        "h": 9
       },
       "id": 14
-    },
-    {
-      "type": "table",
-      "title": "Consumers",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_join(sum by (stage, stream_name, consumer_name) (jetstream_consumer_num_pending{stream_name=~\"$stage\"}), \"queue_consumer\", \"/\", \"stream_name\", \"consumer_name\")",
-          "refId": "A",
-          "instant": true,
-          "format": "table"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_join(sum by (stage, stream_name, consumer_name) (jetstream_consumer_num_ack_pending{stream_name=~\"$stage\"}), \"queue_consumer\", \"/\", \"stream_name\", \"consumer_name\")",
-          "refId": "B",
-          "instant": true,
-          "format": "table"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_join(sum by (stage, stream_name, consumer_name) (jetstream_consumer_num_redelivered{stream_name=~\"$stage\"}), \"queue_consumer\", \"/\", \"stream_name\", \"consumer_name\")",
-          "refId": "C",
-          "instant": true,
-          "format": "table"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_join(min by (stage, stream_name, consumer_name) (jetstream_consumer_last_delivery_seconds{stream_name=~\"$stage\"}), \"queue_consumer\", \"/\", \"stream_name\", \"consumer_name\")",
-          "refId": "D",
-          "instant": true,
-          "format": "table"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_join(sum by (stage, stream_name, consumer_name) (jetstream_consumer_num_waiting{stream_name=~\"$stage\"}), \"queue_consumer\", \"/\", \"stream_name\", \"consumer_name\")",
-          "refId": "E",
-          "instant": true,
-          "format": "table"
-        }
-      ],
-      "transformations": [
-        {
-          "id": "merge",
-          "options": {}
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "stage"
-              }
-            ]
-          }
-        },
-        {
-          "id": "filterFieldsByName",
-          "options": {
-            "include": {
-              "names": [
-                "queue_consumer",
-                "Value #A",
-                "Value #B",
-                "Value #C",
-                "Value #D",
-                "Value #E"
-              ]
-            }
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "renameByName": {
-              "queue_consumer": "Consumer",
-              "Value #A": "Pending",
-              "Value #B": "In flight",
-              "Value #C": "Redelivered",
-              "Value #D": "Last delivery",
-              "Value #E": "Waiting pulls"
-            }
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Last delivery"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "s"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Pending"
-            },
-            "properties": [
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "color": "green",
-                      "value": null
-                    },
-                    {
-                      "color": "orange",
-                      "value": 100
-                    },
-                    {
-                      "color": "red",
-                      "value": 1000
-                    }
-                  ]
-                }
-              },
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "color-background"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "showHeader": true,
-        "cellHeight": "sm"
-      },
-      "id": 15,
-      "gridPos": {
-        "x": 0,
-        "y": 19,
-        "w": 17,
-        "h": 9
-      }
     },
     {
       "type": "timeseries",
@@ -1414,10 +1596,10 @@
         }
       },
       "gridPos": {
-        "x": 17,
-        "y": 19,
-        "w": 7,
-        "h": 9
+        "x": 18,
+        "y": 28,
+        "w": 6,
+        "h": 6
       },
       "id": 16
     },
@@ -1459,7 +1641,7 @@
       "gridPos": {
         "x": 0,
         "y": 28,
-        "w": 8,
+        "w": 6,
         "h": 6
       },
       "id": 17
@@ -1500,9 +1682,9 @@
         }
       },
       "gridPos": {
-        "x": 8,
+        "x": 6,
         "y": 28,
-        "w": 8,
+        "w": 6,
         "h": 6
       },
       "id": 18
@@ -1542,12 +1724,59 @@
         }
       },
       "gridPos": {
-        "x": 16,
+        "x": 12,
         "y": 28,
-        "w": 8,
+        "w": 6,
         "h": 6
       },
       "id": 19
+    },
+    {
+      "type": "timeseries",
+      "title": "Median enhance duration over time",
+      "description": "From match-enhancer's \"Match analysed\" log lines. Includes a retry; analyses that failed are not counted.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "quantile_over_time(0.5, {service_name=\"match-enhancer\"} |= \"Match analysed\" | unwrap duration_ms [$__interval]) by (model)",
+          "legendFormat": "{{model}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "interval": "5m",
+      "id": 35,
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 24,
+        "h": 8
+      }
     },
     {
       "type": "row",
@@ -1555,7 +1784,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 34,
+        "y": 42,
         "w": 24,
         "h": 1
       },
@@ -1700,7 +1929,7 @@
           "id": 21,
           "gridPos": {
             "x": 0,
-            "y": 35,
+            "y": 43,
             "w": 16,
             "h": 12
           }
@@ -1742,7 +1971,7 @@
           },
           "gridPos": {
             "x": 16,
-            "y": 35,
+            "y": 43,
             "w": 8,
             "h": 12
           },
@@ -1784,7 +2013,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 47,
+            "y": 55,
             "w": 8,
             "h": 7
           },
@@ -1826,7 +2055,7 @@
           },
           "gridPos": {
             "x": 8,
-            "y": 47,
+            "y": 55,
             "w": 8,
             "h": 7
           },
@@ -1868,7 +2097,7 @@
           },
           "gridPos": {
             "x": 16,
-            "y": 47,
+            "y": 55,
             "w": 8,
             "h": 7
           },
@@ -1919,7 +2148,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 54,
+            "y": 62,
             "w": 6,
             "h": 6
           },
@@ -1961,7 +2190,7 @@
           },
           "gridPos": {
             "x": 6,
-            "y": 54,
+            "y": 62,
             "w": 6,
             "h": 6
           },
@@ -2021,7 +2250,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 54,
+            "y": 62,
             "w": 6,
             "h": 6
           },
@@ -2063,7 +2292,7 @@
           },
           "gridPos": {
             "x": 18,
-            "y": 54,
+            "y": 62,
             "w": 6,
             "h": 6
           },
@@ -2105,7 +2334,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 60,
+            "y": 68,
             "w": 6,
             "h": 6
           },
@@ -2147,7 +2376,7 @@
           },
           "gridPos": {
             "x": 6,
-            "y": 60,
+            "y": 68,
             "w": 6,
             "h": 6
           },
@@ -2198,7 +2427,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 60,
+            "y": 68,
             "w": 6,
             "h": 6
           },
@@ -2241,7 +2470,7 @@
           },
           "gridPos": {
             "x": 18,
-            "y": 60,
+            "y": 68,
             "w": 6,
             "h": 6
           },
