@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"time"
 
 	"github.com/heussd/nats-news-analysis/internal/htmlsanitise"
@@ -45,6 +47,11 @@ func init() {
 var client = &http.Client{Timeout: 90 * time.Second, Transport: tracing.Transport(nil, "defuddle")}
 
 const maxAttempts = 3
+
+var errRefused = errors.New("page refused access")
+
+// Defuddle answers 502 for any upstream failure; only its message names the page's status.
+var refusedMessage = regexp.MustCompile(`failed with status (401|402|403)\b`)
 
 func RetrieveFullText(ctx context.Context, url string) (news model.News, err error) {
 	// One span for the whole extraction (incl. retries); each HTTP attempt is a
@@ -87,7 +94,7 @@ func RetrieveFullText(ctx context.Context, url string) (news model.News, err err
 		span.AddEvent("attempt failed", trace.WithAttributes(
 			attribute.Int("attempt", attempt),
 			attribute.String("error", err.Error())))
-		if attempt == maxAttempts {
+		if attempt == maxAttempts || errors.Is(err, errRefused) {
 			return news, fmt.Errorf("failed to retrieve full text after %d attempts: %w", attempt, err)
 		}
 		slog.WarnContext(ctx, "Defuddle request failed, retrying", "url", url, "backoff", backoff, "error", err)
@@ -124,15 +131,21 @@ func parse(ctx context.Context, jsonBytes []byte) ([]byte, error) {
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode != http.StatusOK {
-		// Drain so the connection can be reused.
-		_, _ = io.Copy(io.Discard, resp.Body)
-		return nil, fmt.Errorf("status code %d", resp.StatusCode)
-	}
-
+	// Reading the whole body also lets the connection be reused.
 	body, err := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		return nil, statusError(resp.StatusCode, body)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to read response body: %w", err)
 	}
 	return body, nil
+}
+
+// The message has to end in "status code <n>": the Grafana dashboard parses it.
+func statusError(statusCode int, body []byte) error {
+	if refusedMessage.Match(body) {
+		return fmt.Errorf("%w: status code %d", errRefused, statusCode)
+	}
+	return fmt.Errorf("status code %d", statusCode)
 }
