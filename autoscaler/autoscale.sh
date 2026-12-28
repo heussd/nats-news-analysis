@@ -24,8 +24,8 @@ defuddle              article-urls/default     2             10
 news-feeder           article-urls/default     4             10
 keyword-matcher       news/default             4             20
 news-indexer          news/indexer             3             10
-like-model-server     news/like-model-matcher  2             10
-like-model-matcher    news/like-model-matcher  2             10
+like-model-server     news/like-model-matcher  1             10
+like-model-matcher    news/like-model-matcher  1             10
 match-enhancer        matches/match-enhancer   1             10
 raindrop-integration  enhanced-matches/default 1             10"
 
