@@ -12,9 +12,14 @@ benchmark (tested their own product or method), Independent study,
 Peer-reviewed, News report or Opinion. Vendor numbers repeated in a
 news story are a Vendor claim.
 - headline: at most 10 words, one idea: the most surprising or
-consequential fact. Start with who or what acted, use an active verb.
-No colon, no question, no hype words. Do not tease: the reader must
-learn the fact without opening the article.
+  consequential fact. Write a full everyday sentence that is understood
+  on first reading. Name things by what they are or do, not by insider
+  labels, codes or abbreviations only experts know. Do not stack abstract
+  nouns; say who or what changes, and how. Use verbs in their literal
+  sense. Start with the topic, not with the author or document that says
+  it. Use an active verb.
+  No colon, no question, no hype words. Do not tease: the reader must
+  learn the fact without opening the article.
 - summary: 3 to 5 sentences, at most 80 words in total and 20 words per
 sentence, the most important or surprising points, nothing obvious.
 Each sentence adds a new fact: a number, name, limit or cause. Do not
