@@ -34,7 +34,7 @@ services:
     privileged: true
     ports:
       - '12345:12345'
-      - '4318:4318' # OTLP/HTTP for services running outside this stack (autoscaler/)
+      - '4318:4318' # OTLP/HTTP for services running outside this stack (autoscale.sh)
     depends_on:
       - loki
       - prometheus

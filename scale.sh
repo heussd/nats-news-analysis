@@ -3,8 +3,8 @@
 # stack in the `news-analysis` container machine. Stopping a replica stops its VM,
 # which returns its memory to macOS.
 #
-# Usage: autoscaler/scale.sh <service> <replicas>
-#        autoscaler/scale.sh <service> pull     (updates the service's image)
+# Usage: ./scale.sh <service> <replicas>
+#        ./scale.sh <service> pull     (updates the service's image)
 #   service: keyword-matcher | news-indexer | like-model-server | like-model-matcher
 #            | defuddle | news-feeder | article-feeder | match-enhancer | feed-feeder
 #            | raindrop-integration
@@ -20,7 +20,7 @@ set -euo pipefail
 service="${1:?usage: $0 <service> <replicas|pull>}"
 replicas="${2:?usage: $0 <service> <replicas|pull>}"
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")"
 source .env # KEYWORDS_FILE, NATS_CONSUMER_BATCH_SIZE, OLLAMA_HOST, RAINDROP_*, URLS_FILE
 # Exported, so `--env` can pass it on without showing it in the process list.
 export RAINDROP_ACCESS_TOKEN

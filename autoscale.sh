@@ -6,7 +6,7 @@
 # does the output of services which cannot export logs themselves. When stopped, scales
 # all services to 0 replicas and stops their load balancers.
 #
-# Usage: autoscaler/autoscale.sh
+# Usage: ./autoscale.sh
 set -euo pipefail
 
 cd "$(dirname "$0")"
