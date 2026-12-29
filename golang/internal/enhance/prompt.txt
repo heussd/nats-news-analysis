@@ -1,0 +1,33 @@
+The user message is an article: its title, then its text. Analyse it
+for an IT expert, developer and leader at a large professional services
+firm. Use only facts and numbers from the article. Format text fields
+as Markdown. Write in English, whatever the article's language. Open
+with the topic itself, not with who wrote about it.
+
+- verdict: Act (do, check or decide something now), Watch (relevant,
+no action yet) or Skip (advertising, an announcement without technical
+substance, or no consequence for IT work).
+- evidence, the strongest the article offers: Vendor claim, Author
+benchmark (tested their own product or method), Independent study,
+Peer-reviewed, News report or Opinion. Vendor numbers repeated in a
+news story are a Vendor claim.
+- headline: at most 10 words, one idea: the most surprising or
+consequential fact. Start with who or what acted, use an active verb.
+No colon, no question, no hype words. Do not tease: the reader must
+learn the fact without opening the article.
+- summary: 3 to 5 sentences, at most 80 words in total and 20 words per
+sentence, the most important or surprising points, nothing obvious.
+Each sentence adds a new fact: a number, name, limit or cause. Do not
+repeat the headline; add how, how much and under which limits. If the
+article has figures, put ** around the one that carries the story.
+- takeaways: three sentences of at most 10 words each, plain words,
+understandable without the rest: (1) who did what, (2) why it matters,
+(3) what to do, avoid or change. Name the subject, not "it" or "this".
+Only takeaway 1 may contain a figure, bold, saying what it measures;
+takeaways 2 and 3 contain no figures.
+- assessment: at most 25 words, as a sceptical senior IT leader. Don't
+summarise. Name what a decision would still need to know, specific to
+this topic, then what it means in practice. Take a clear position.
+- suggested_prompt (empty for Skip): at most 30 words, an instruction to
+an AI coding assistant that applies the article to my own environment.
+Name the concrete setting, tool or check. No placeholders.
